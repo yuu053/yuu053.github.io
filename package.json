@@ -1,0 +1,11 @@
+{
+  "name": "developer-portfolio",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test"
+  }
+}
