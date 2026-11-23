@@ -1,7 +1,7 @@
 export const profile = {
   handle: "yuu053",
   github: "https://github.com/yuu053",
-  roles: ["Software Engineer", "PrograGameEngine Programmer", "Open Source Developer"],
+  roles: ["Software Engineer", "GameEngine Programmer", "Open Source Developer"],
   introduction: "ゲームエンジンとグラフィックスを中心に、3Dアセットを扱う開発者向けツールを制作しています。",
   technologies: ["C++20", "DirectX 12", "HLSL"],
   fields: [
