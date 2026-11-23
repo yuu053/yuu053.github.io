@@ -12,6 +12,8 @@ const releaseName = document.querySelector("#release-name");
 const channel = document.querySelector("#release-channel");
 const date = document.querySelector("#release-date");
 const notes = document.querySelector("#notes-content");
+const notice = document.querySelector("#download-notice");
+const installGuide = document.querySelector("#install-guide");
 const github = document.querySelector("#selected-release");
 const updated = document.querySelector("#updated");
 const updatedAt = document.querySelector("#updated-at");
@@ -28,6 +30,46 @@ function formatSize(bytes) {
   return `${sizeFormat.format(bytes / 1024 ** 3)} GiB`;
 }
 
+function renderNotes(body) {
+  notes.replaceChildren();
+  let list = null;
+  let hasInstallNotes = false;
+  const headings = new Map([
+    ["変更点", "主な変更"],
+    ["使い方", "このバージョンの起動手順"],
+    ["ZIP の SHA-256", "ZIP の SHA-256"],
+  ]);
+  for (const source of (body.trim() || "このバージョンの変更履歴は登録されていません。").split(/\r?\n/)) {
+    const line = source.trim();
+    if (!line) {
+      list = null;
+      continue;
+    }
+    const heading = line.replace(/^#{1,6}\s+/, "");
+    if (headings.has(heading)) {
+      const element = document.createElement("h3");
+      element.textContent = headings.get(heading);
+      notes.append(element);
+      hasInstallNotes ||= heading === "使い方";
+      list = null;
+    } else if (/^[-*]\s+/.test(line)) {
+      if (!list) {
+        list = document.createElement("ul");
+        notes.append(list);
+      }
+      const item = document.createElement("li");
+      item.textContent = line.replace(/^[-*]\s+/, "");
+      list.append(item);
+    } else {
+      const element = document.createElement("p");
+      element.textContent = line;
+      notes.append(element);
+      list = null;
+    }
+  }
+  if (installGuide) installGuide.hidden = hasInstallNotes;
+}
+
 function renderRelease() {
   const release = releases.get(version.value);
   if (!release) return;
@@ -39,7 +81,12 @@ function renderRelease() {
   date.textContent = dateFormat.format(new Date(release.publishedAt));
   meta.hidden = false;
 
-  notes.textContent = release.notes.trim() ? release.notes : "このバージョンの変更履歴は登録されていません。";
+  renderNotes(release.notes);
+  const unsigned = release.notes.includes("未署名");
+  notice.hidden = !release.prerelease;
+  notice.textContent = unsigned
+    ? "開発検証中のプレリリースです。実行ファイルは未署名です。"
+    : "プレリリースです。利用前にこのバージョンの変更履歴をご確認ください。";
   const releasePage = releaseLink(release.url, repository, release.tag);
   if (releasePage) github.href = releasePage;
   else github.removeAttribute("href");
@@ -51,12 +98,15 @@ function renderRelease() {
     if (!url || typeof file.platform !== "string" || !Number.isSafeInteger(file.size) || file.size <= 0) continue;
     const li = document.createElement("li");
     const link = document.createElement("a");
-    link.className = "asset-link";
+    link.className = "button primary asset-link";
     link.href = url;
-    link.textContent = `${file.name} をダウンロード`;
+    link.textContent = `${file.platform}版をダウンロード`;
     const label = document.createElement("small");
-    label.textContent = `${file.platform} · ${formatSize(file.size)}`;
+    label.textContent = `${release.tag} · ${formatSize(file.size)} · ${channel.textContent}`;
     li.append(link, label);
+    const filename = document.createElement("small");
+    filename.textContent = file.name;
+    li.append(filename);
     items.push(li);
   }
   assets.replaceChildren(...items);
@@ -84,7 +134,7 @@ function readSnapshot(snapshot) {
 async function load() {
   const retryFocused = document.activeElement === retry;
   version.disabled = true;
-  version.replaceChildren(new Option("読み込み中…"));
+  version.replaceChildren(new Option("バージョンを読み込み中…"));
   retry.disabled = true;
   status.textContent = "バージョン一覧を読み込んでいます…";
   try {

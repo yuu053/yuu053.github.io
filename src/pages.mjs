@@ -10,6 +10,7 @@ export function escapeHtml(value) {
 const productPath = (product) => `projects/${product.slug}/`;
 const githubRepo = (product) => product.repository && `https://github.com/${product.repository}`;
 const homeImage = products.find((product) => product.image)?.image;
+const featuredProduct = products.find((product) => product.slug === "modelqa");
 
 function relativeLink(route, target) {
   const relative = posix.relative(route || ".", target || ".");
@@ -29,11 +30,12 @@ function tags(items) {
   return `<ul class="tags" role="list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
 
-function figure(product, link) {
+function figure(product, link, preview = false) {
   const image = product.image;
+  const display = (preview && image?.preview) || image;
   const url = image && link(`assets/${image.file}`);
   return image ? `<figure class="product-image">
-    <img src="${url}" width="${image.width}" height="${image.height}" alt="${escapeHtml(image.alt)}">
+    <img src="${link(`assets/${display.file}`)}" width="${display.width}" height="${display.height}" alt="${escapeHtml(image.alt)}">
     <figcaption>${escapeHtml(image.caption)} <a href="${url}">画像を拡大 ${arrow("↗")}</a></figcaption>
   </figure>` : "";
 }
@@ -63,22 +65,14 @@ const pages = [
     image: homeImage,
     render: (link) => `<section class="shell home-hero">
       <div class="home-intro">
-        <h1>${profile.roles.map((role, index) => `<span>${escapeHtml(role)}${index < profile.roles.length - 1 ? ` <b class="role-division">/</b>` : ""}</span>`).join("")}</h1>
-        <p class="lead">${escapeHtml(profile.introduction)}</p>
+        <h1>${escapeHtml(profile.headline)}</h1>
+        <p class="lead">代表作のModelQAは、3Dモデルの表示、検査、結果の共有に使うWindows向けツールです。</p>
         <div class="actions">
-          <a class="button primary" href="${link("projects/")}">Projects を見る ${arrow("→")}</a>
-          ${external(profile.github, "GitHub", "button secondary")}
+          <a class="button primary" href="${link(productPath(featuredProduct))}#development">ModelQAの開発内容を見る ${arrow("→")}</a>
+          <a class="button secondary" href="${link("projects/")}">作品一覧</a>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true"><img src="${link("assets/mesh.png")}" alt="" width="1254" height="1254"></div>
-    </section>
-    <section class="shell home-projects" aria-labelledby="featured">
-      <div class="section-heading"><h2 id="featured">Projects</h2><a href="${link("projects/")}">製品一覧 ${arrow("→")}</a></div>
-      ${products.map((product) => `<article class="project-row">
-        ${product.image ? `<img class="row-image" src="${link(`assets/${product.image.file}`)}" alt="" width="176" height="99">` : ""}
-        <div><h3><a href="${link(productPath(product))}">${escapeHtml(product.name)}</a></h3><p>${escapeHtml(product.description)}</p></div>
-        ${projectLinks(product, link)}
-      </article>`).join("")}
+      ${figure(featuredProduct, link, true)}
     </section>
     <section class="shell home-tech" aria-labelledby="stack">
       <h2 id="stack">技術スタック</h2>
@@ -100,7 +94,7 @@ const pages = [
           ${tags(product.technologies)}
           ${projectLinks(product, link)}
         </div>
-        ${figure(product, link)}
+        ${figure(product, link, true)}
       </article>`).join("")}
     </div>`,
   },
@@ -109,10 +103,11 @@ const pages = [
     title: "About",
     description: "yuu053の技術領域と制作方針を紹介します。",
     image: { file: "mesh.png", alt: "三角形メッシュのワイヤーフレーム" },
-    render: () => `<div class="shell page">
+    render: (link) => `<div class="shell page">
       <header class="page-title">
         <h1>About</h1>
         <p class="lead">${escapeHtml(profile.introduction)}</p>
+        <p class="about-link">${escapeHtml(profile.roles.join(" · "))}</p>
       </header>
       <div class="about-grid">
         <section><h2>技術領域</h2>
@@ -120,13 +115,13 @@ const pages = [
         </section>
         <section><h2>制作方針</h2>
           <ul class="accent-list">
-            <li>実際の制作工程で使える機能を優先する。</li>
-            <li>使用技術、対応環境、操作手順を明確にする。</li>
-            <li>配布ファイルと変更履歴をバージョンごとに確認できるようにする。</li>
+            <li>ModelQAでは、巨大なモデルの表示と元データの検査を分け、形状や向きを先に確認できるようにしました。</li>
+            <li>検証が上限に達した項目は未完了として表示し、検査できた範囲を利用者に伝えます。</li>
           </ul>
         </section>
       </div>
-      <p class="about-link">${external(profile.github, `GitHub プロフィール · ${profile.handle}`)}</p>
+      <div class="actions"><a href="${link(productPath(featuredProduct))}#development">ModelQAでの担当と設計判断 ${arrow("→")}</a>
+      ${external(profile.github, `GitHub プロフィール · ${profile.handle}`)}</div>
     </div>`,
   },
 ];
@@ -152,13 +147,33 @@ for (const product of products) {
             ${external(githubRepo(product), "GitHub", "button secondary")}
           </div>
         </div>
-        ${figure(product, link)}
+        ${figure(product, link, true)}
       </header>
       <section class="feature-section"><h2>主な機能</h2>
         <div class="feature-grid">${product.features.map((feature) => `<section>
           <h3>${escapeHtml(feature.name)}</h3><p>${escapeHtml(feature.description)}</p>
         </section>`).join("")}</div>
       </section>
+      ${product.development ? `<section class="feature-section development" id="development">
+        <h2>ModelQAの開発内容</h2>
+        <h3>担当範囲と制作履歴</h3>
+        <p>${escapeHtml(product.development.scope)} ${escapeHtml(product.development.history)}</p>
+        <p>${escapeHtml(product.development.dependencies)}</p>
+        <h3>設計上の工夫</h3>
+        <div class="feature-grid">${product.development.decisions.map((decision) => `<section>
+          <h4>${escapeHtml(decision.name)}</h4><p>${escapeHtml(decision.description)}</p>
+        </section>`).join("")}</div>
+        <h3>検証方法と結果</h3>
+        <p>${escapeHtml(product.development.verification)}</p>
+        <h3>検査からレポート出力まで</h3>
+        <div class="project-entry workflow">
+          <div>
+            <ol>${product.development.workflow.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+            <p>${external(product.development.guide, "ModelQAの操作ガイド")}</p>
+          </div>
+          ${figure({ image: product.development.workflowImage }, link)}
+        </div>
+      </section>` : ""}
       <div class="product-specs">
         <section><h2>対応環境</h2><p>${escapeHtml(product.platform)}<br>${escapeHtml(product.requirements)}</p></section>
         <section><h2>使用技術</h2>${tags(product.technologies)}</section>
@@ -185,7 +200,7 @@ for (const product of products) {
       <div class="version-panel" id="download-panel" data-repository="${escapeHtml(product.repository ?? "")}">
         <div class="version-picker">
           <label for="version">バージョン</label>
-          <select id="version" disabled><option>選択できるバージョンがありません</option></select>
+          <select id="version" disabled><option>${product.repository ? "バージョンを読み込み中…" : "配布元未設定"}</option></select>
           <div id="release-meta" hidden>
             <p><strong id="release-name"></strong></p>
             <p><span id="release-channel" class="release-channel"></span> <time id="release-date"></time></p>
@@ -194,6 +209,7 @@ for (const product of products) {
         <section class="distribution" aria-labelledby="distribution-heading">
           <h2 id="distribution-heading" tabindex="-1">配布ファイル</h2>
           <p id="fetch-status" role="status">${product.repository ? "" : "配布元のリポジトリが設定されていません。"}</p>
+          <p id="download-notice" class="download-notice" hidden></p>
           <noscript><p>バージョンの選択には JavaScript が必要です。</p></noscript>
           <button class="button secondary" id="disabled-download" type="button" disabled>ダウンロード ${arrow("↓")}</button>
           <ul id="assets" class="asset-list" role="list" hidden></ul>
@@ -207,7 +223,7 @@ for (const product of products) {
         <p><a id="selected-release" hidden>GitHub でこのリリースを見る ${arrow("↗")}</a></p>
         <p class="updated-at" id="updated" hidden>一覧の取得日時 <time id="updated-at"></time></p>
       </section>
-      ${product.downloads.instructions ? `<section class="install-section"><h2>使い方</h2><p>${escapeHtml(product.downloads.instructions)}</p></section>` : ""}
+      ${product.downloads.instructions ? `<section id="install-guide" class="install-section"><h2>使い方</h2><p>${escapeHtml(product.downloads.instructions)}</p></section>` : ""}
     </div>`,
   });
 }

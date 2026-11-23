@@ -53,7 +53,7 @@ npm run preview
 2. 配布がある場合は `downloads.packages` に対象ファイル名の正規表現（フラグは `g` や `y` を使わない）と対応環境を登録します。配布がない場合は `downloads` を省略します。リポジトリが未確定なら `repository: null` にできます。
 3. `npm run build` を実行するとHome、Projects、製品詳細、および設定されたダウンロードページが生成されます。
 
-プロフィールとGitHubプロフィールリンクは同じファイルの `profile` で更新します。ModelQAの技術と機能は開発元のREADMEに基づいています。画像には、開発元のマテリアル画面の動作確認で取得したキャプチャ（`out/validator-ui-smoke/ui-diagnostics/dpi-96.bmp`）を使っています。公開配布リポジトリにはソース一式やModelQA本体のOSSライセンス表記が確認できないため、製品ページでOSSライセンスは断定していません。
+プロフィールとGitHubプロフィールリンクは同じファイルの `profile` で更新します。ModelQAの技術と機能は開発元のREADMEに基づいています。製品の主画像はModelQA 2.2のアニメーション画面です。検査手順にはマテリアル画面の開発検証キャプチャ（`out/validator-ui-smoke/ui-diagnostics/dpi-96.bmp`）も使っています。公開配布リポジトリにはソース一式やModelQA本体のOSSライセンス表記が確認できないため、製品ページでOSSライセンスは断定していません。
 
 ## GitHub Pagesで公開する
 
