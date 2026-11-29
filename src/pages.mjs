@@ -1,5 +1,6 @@
 import { posix } from "node:path";
 import { products, profile } from "./data.mjs";
+import { sponzaAO } from "./sponza-ao.mjs";
 
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -83,10 +84,10 @@ const pages = [
   {
     route: "projects/",
     title: "Projects",
-    description: "yuu053が公開している開発者向けツールの一覧です。",
+    description: "yuu053が制作した開発者向けツールとゲームエンジンの検証記録です。",
     image: homeImage,
     render: (link) => `<div class="shell page">
-      <header class="page-title"><h1>Projects</h1><p class="lead">公開している開発者向けツールです。</p></header>
+      <header class="page-title"><h1>Projects</h1><p class="lead">開発者向けツールと、ゲームエンジンの検証記録を掲載しています。</p></header>
       ${products.map((product) => `<article class="project-entry">
         <div>
           <h2><a href="${link(productPath(product))}">${escapeHtml(product.name)}</a></h2>
@@ -96,8 +97,18 @@ const pages = [
         </div>
         ${figure(product, link, true)}
       </article>`).join("")}
+      <article class="project-entry">
+        <div>
+          <h2><a href="${link(sponzaAO.route)}">SyfEngine</a></h2>
+          <p>Sponzaの同じ回廊で3つの環境遮蔽方式とAOなしを比較し、陰影の違いと各5回のGPU時間を記録しました。</p>
+          ${tags(["DirectX 12", "HLSL", "GPU計測"])}
+          <div class="project-links"><a href="${link(sponzaAO.route)}">SponzaのAO比較を見る ${arrow("→")}</a></div>
+        </div>
+        <a class="product-image" href="${link(sponzaAO.route)}" aria-label="SyfEngineのSponza AO比較を読む"><img loading="lazy" src="${link("assets/sponza-ao/comparison-640.webp")}" width="640" height="440" alt="4条件でSponzaの回廊の陰影を比較した画像"></a>
+      </article>
     </div>`,
   },
+  sponzaAO,
   {
     route: "about/",
     title: "About",
