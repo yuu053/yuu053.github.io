@@ -9,6 +9,7 @@
 | `/` | レンダリング展示、実測グラフ、代表プロジェクト、最新記事 |
 | `/projects/` | SyfEngineとModelQAの一覧 |
 | `/projects/syfengine/`、`/projects/syfengine/ao/` | 描画基盤の概要、Sponzaの画像比較と実測記録 |
+| `/articles/syfengine-frame/`、`/articles/cortao/` | Playerの描画パイプライン、RenderGraphとJobSystem、CORTAOのHLSLと変更前後の検証 |
 | `/projects/modelqa/` | ModelQAの機能、対応環境、使用技術、配布への導線 |
 | `/projects/modelqa/download/` | バージョン選択、配布ファイル、公開日、変更履歴 |
 | `/optimization/`、`/research/`、`/comparison/` | カテゴリ別の技術記事 |
@@ -66,6 +67,8 @@ technologies: [Direct3D 12]
 | 数式・コード | MDXのMathMLと、言語名付きコードフェンスをビルド時に処理するShikiを使用。例は `gpu-timestamps.mdx`。 |
 
 Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です。GPUはRadeon RX 7700 XT。各回の代表値はウォームアップ後の76フレームの中央値で、方式の代表値には5回の中央値の中央値を使います。RTX 4050 Laptopを用いる基準構成はAboutに記載しています。
+
+同じフォルダーの `eight-runs.csv` は別に実施した8回の方式比較、`cortao-revisions.csv` はCORTAOのシェーダー変更前後の記録です。GTAOの輪郭を検証したPNGと評価範囲のマスクは `gtao-halo-samples.zip` に収録しました。SponzaとBistroの50走行は `public/assets/sponza-bistro/`、エディターでのカメラ移動は `public/assets/syfengine/editor-camera-runs.csv` にあります。各記事の集計は実験ごとの実行条件に合わせています。
 
 ## ModelQAの配布情報
 

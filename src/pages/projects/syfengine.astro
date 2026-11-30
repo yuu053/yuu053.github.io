@@ -5,16 +5,17 @@ import EntryList from "../../components/EntryList.astro";
 import VideoPlayer from "../../components/VideoPlayer.astro";
 const entries = (await newestEntries()).filter(entry => entry.data.tags.includes("SyfEngine"));
 ---
-<Layout title="SyfEngine" description="自作ゲームエンジンSyfEngineのDirectX 12レンダリングと、Sponzaでの環境遮蔽の検証記録。" active="Projects">
+<Layout title="SyfEngine" description="SyfEngineの描画基盤、RenderGraphとJobSystemの役割、Sponzaでの環境遮蔽の比較とGPU計測を紹介します。" active="Projects">
   <div class="shell page"><nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span>SyfEngine</nav>
-  <header class="page-head"><p class="kicker ruled">Game engine</p><h1>SyfEngine</h1><p>DirectX 12を使う自作ゲームエンジンです。Sponza回廊のカメラと照明を固定し、環境遮蔽の方式を入れ替えて陰影と処理時間を調べました。</p></header>
+  <header class="page-head"><p class="kicker ruled">Game engine</p><h1>SyfEngine</h1><p>Direct3D 12を使った自作ゲームエンジンです。私はC++とHLSLで描画基盤を実装し、Sponzaでは環境遮蔽の方式を切り替えて、画質とGPU時間を検証しました。</p>
+    <div class="actions"><a class="button primary" href={sitePath("articles/syfengine-frame/")}>エンジンが1フレームを描くまで</a><a href={sitePath("articles/cortao/")}>CORTAOの実装とHLSL</a></div></header>
   <VideoPlayer file="assets/sponza-ao/ao-methods.mp4" poster="assets/sponza-ao/viewport-1280.webp" captions="assets/sponza-ao/ao-methods.ja.vtt" width={960} height={540}
-    caption="SponzaのAO比較デモ（無音）。固定視点で撮影した4枚の実キャプチャを、AOなし・SSAO・GTAO・CORTAOの順に切り替えます。右下は柱と鉢の接地部の拡大です。" />
+    caption="同じ視点で撮ったSponzaを、AOなし・SSAO・GTAO・CORTAOの順に表示します。右下では柱と鉢の接地部を拡大しています（無音）。" />
   <div class="actions">
     <a href={sitePath("assets/sponza-ao/cortao.webp")}>CORTAOの原寸画像（1920 × 1080）</a>
     <a href="https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao">計測データと画像の公開記録（GitHub）</a>
   </div>
-  <section class="content-block"><h2>描画と検証の範囲</h2><dl class="lab-spec"><div><dt>担当と使用技術</dt><dd>C++、HLSL、Direct3D 12によるゲームエンジンの描画基盤と、AOの比較検証。</dd></div><div><dt>パスの構成</dt><dd>CORTAOでは深度・法線を準備し、遮蔽の計算結果にフィルターを適用します。各パスのGPUタイムスタンプを記録しました。</dd></div><div><dt>技術的な課題</dt><dd>柱際の接地感を比較するには、露出やカメラ位置を揃える必要があります。画像の読戻しと性能計測を別の実行に分けました。</dd></div></dl></section>
+  <section class="content-block"><h2>描画の実装と検証</h2><dl class="lab-spec"><div><dt>描画パスの順序</dt><dd>RenderGraphに各パスが読む画像と書く画像を登録します。例えばCORTAOは、準備した深度と法線を本体が読み、最後にフィルターをかけます。</dd></div><div><dt>CPU側の並列処理</dt><dd>メッシュの描画データは範囲を分けてJobSystemで計算できます。すべての範囲が完了した時点で、結果を描画側に渡します。</dd></div><div><dt>画質とGPU時間</dt><dd>露出とカメラを固定し、柱の根元や鉢に付く影を比較しました。画像をGPUから読み戻す処理が計測に入らないよう、撮影とGPUタイムスタンプの取得は別々に行いました。</dd></div></dl></section>
   <section class="content-block"><h2>研究・測定記録</h2><EntryList entries={entries} /></section>
   </div>
 </Layout>

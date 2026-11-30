@@ -1,6 +1,6 @@
 ---
 title: GPUタイムスタンプをミリ秒に換算する
-summary: Direct3D 12のコマンドキューで得たtickを処理時間に直す式と、CPU・GPUのタイムラインを読むときの前提を整理します。
+summary: Direct3D 12では、同じキューで記録した開始と終了のtick差を、そのキューの周波数で割るとGPU時間を求められます。Sponzaのパス計測でも使う換算をC++で示します。
 category: Articles
 published: 2026-11-30
 status: 技術解説
@@ -17,13 +17,13 @@ import example from "../../../public/assets/timeline-example.json";
 
 ## 同じキューの開始と終了を引く
 
-GPUのタイムスタンプはtick数です。同じキューで計測した終了値から開始値を引き、そのキューの周波数（tick/s）で割ると秒になります。周波数は `GetTimestampFrequency` の成功時の値を使います。
+SponzaのAO比較で知りたいのは、GPUが描画パスを処理した時間です。Direct3D 12のタイムスタンプはtick単位なので、計測したキューの `GetTimestampFrequency` で1秒あたりのtick数を取得します。次の式は結果をミリ秒で表しています。
 
 <math display="block" aria-label="時間ミリ秒は、終了tickと開始tickの差を周波数で割って1000を掛けた値"><msub><mi>t</mi><mtext>ms</mtext></msub><mo>=</mo><mfrac><mrow><msub><mi>T</mi><mtext>end</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>start</mtext></msub></mrow><mi>f</mi></mfrac><mo>×</mo><mn>1000</mn></math>
 
 ## 換算をコードにすると
 
-次は解決済みの同一キューのタイムスタンプを変換する説明用のC++です。周波数は正で、終了値が開始値以降という前提です。
+次のC++例は、同じキューから読み戻した開始値と終了値を受け取ります。周波数の取得が成功し、終了値が開始値以上であることを前提にしています。
 
 ```cpp
 #include <cstdint>

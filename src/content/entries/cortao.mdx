@@ -1,0 +1,140 @@
+---
+title: SyfEngineのCORTAO実装をHLSLで追う
+summary: Sponzaで深度と法線を先に用意すると、CORTAOのGPU時間は1.739 msから1.132 msに短縮しました。16本のレイで鉢の接地影を求めるコードと、精度を落とした箇所の画像差分を掲載しています。
+category: Research
+alsoIn: [Optimization]
+published: 2026-11-30
+status: 実測
+tags: [SyfEngine, CORTAO, 環境遮蔽, GPU計測, HLSL]
+technologies: [Direct3D 12, HLSL, GPUタイムスタンプ]
+thumbnail: { file: sponza-ao/cortao-960.webp, alt: CORTAOで柱と植木鉢に接触影が付いたSponzaの回廊 }
+related: [sponza-ao, ao-pass-budget, syfengine-frame]
+references:
+  - { title: Daniel IshedenによるCORTAOの参照実装・Mainパス（固定リビジョン）, url: 'https://github.com/theagentd/CORTAO/blob/420b168d88dd6f9276077ba62f3711cac9d7b46c/src/shaders/CORTAOMainPass.h' }
+  - { title: SyfEngineで使用した遮蔽判定テーブル（CORTAO v1.0.3）, url: 'https://github.com/theagentd/CORTAO/blob/420b168d88dd6f9276077ba62f3711cac9d7b46c/tables/occluder/24x24x16x16_R16_UINT.bin' }
+  - { title: Carbon Engine版CORTAOのアルゴリズムと統合手順, url: 'https://github.com/carbonengine/CORTAO#integration-instructions' }
+  - { title: Sponza（モデル © 2016 Crytek）／Khronos glTF Sample Assets, url: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza' }
+  - { title: Kloofendal 48d Partly Cloudy (Pure Sky) ／Greg Zaal・Jarod Guest, url: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky' }
+---
+
+import ArchitectureDiagram from "../../components/ArchitectureDiagram.astro";
+import ComparisonTable from "../../components/ComparisonTable.astro";
+import StackedBars from "../../components/StackedBars.astro";
+import { sitePath } from "../../lib/site";
+
+## 準備パスを加えた利点と画質への影響
+
+Radeon RX 7700 XT・1920 × 1080では、準備パスを1つ増やしても、本体とフィルターの計算が減り、**AO全体のGPU時間が34.9%短くなりました**。代わりに、周囲の面の向きと深度を限られたビット数に丸めています。回廊の97.78%の画素では修正前後のRGB各成分の差が2階調以内でしたが、最大で176階調変わった箇所もありました。
+
+<ComparisonTable caption="SyfEngineでCORTAOを使うときの判断材料"
+  columns={["観点", "メリット", "デメリット・制約"]}
+  rows={[
+    ["処理時間", "近傍の遮蔽物の深度と法線を1回で読める", "準備に約0.10 msと全解像度の中間画像が必要"],
+    ["接地部の陰影", "鉢の溝に影が付き、複数の遮蔽物が覆う方向を二重に数えずに済む", "画面外や最前面の裏側は深度画像に現れない。葉と石に細かな粒が残る"],
+  ]} />
+
+## 深度のサンプルを、円形の遮蔽物として扱う
+
+CORTAO（Circular Occluder Ray-Traced Ambient Occlusion）は、画面に見えている深度から環境光の遮蔽を近似する手法です。例えば床の1画素から鉢を見上げると、鉢の方向から届く光の一部が遮られます。そこで、深度をサンプリングした地点の周りに小さな円を置き、床から半球上に伸ばしたレイのうち、その円がどの方向を覆うかを求めます。この判定はCompute Shaderで完結します。
+
+CORTAOの手法はDaniel Ishedenが公開したものです。SyfEngineには公開版の遮蔽判定テーブルを組み込みました。Carbon Engine版は線形深度と法線からミップマップを作り、必要に応じてフィルターを使います。SyfEngineでは通常深度・逆深度のD32を入力に使い、透視投影と正投影の両方を扱います。今回は中間画像を全解像度の1段に絞り、同じフレーム内で5点のフィルターをかけました。以下のコードは、SyfEngineの `CORTAO_Main_CS.hlsl` と `CORTAO_Filter_CS.hlsl` の該当部分を抜粋したものです。
+
+<ArchitectureDiagram title="SyfEngineで1画素の可視率を得るまで"
+  stages={[
+    {label:"Prepare", nodes:[{id:"surface", name:"深度と法線を準備", detail:"D32からR32へ格納"}]},
+    {label:"Main", nodes:[{id:"rays", name:"円が覆う方向を集計", detail:"16本のレイとBent Normal", from:["surface"]}]},
+    {label:"Filter", nodes:[{id:"result", name:"接地部の境界を保つ", detail:"中心＋上下左右の5点", from:["rays"]}]},
+  ]}
+  description="矢印は前のパスが書いた中間画像を示します。MainとFilterは、中心画素の位置や法線を求めるため元の深度も読みます。" />
+
+## Prepare　近傍の深度と法線を一度に読む
+
+旧版は遮蔽物の候補に当たるたびに近傍の深度から法線を復元していました。準備版は各画素で幾何法線を一度求め、深度と一緒にR32へ格納します。法線は単位方向を二成分に写す八面体符号化で各7ビットに丸め、背景は0で表します。Mainのサンプルループでは、一度読んだ値から両方を取り出せます。
+
+```hlsl
+const float packed = surface.Load(int3(at, 0));
+if (packed == 0 || all(at == pixel))
+    continue;
+
+const uint bits = asuint(packed) - 0x00800000u;
+const float sampleDepth = CortaoSurfaceDepth(bits, reverseDepth);
+// 実装では距離と接平面の検査を通ったサンプルで法線を復号する。
+const float3 sampleNormal = CortaoSurfaceNormal(bits);
+```
+
+この丸めの対象は、周辺の遮蔽物の深度と法線です。レイを飛ばす中心画素の法線は元のD32から求めます。半径の上限が64画素のとき、らせん上の16候補のうち最内周は、座標を整数に丸めると必ず中心画素に戻ります。この1地点を省き、残りの最大15地点について、それぞれの円が16本のレイのどれを覆うか調べます。
+
+## Main　同じレイを2枚の円が覆っても一度だけ数える
+
+円の見かけの大きさは、円の半径を中心画素から遮蔽物までの距離で割った `relativeRadius` で表します。円の方向 `capDirection` を中心画素の接平面に沿った座標系に変換し、方向と見かけの大きさを使ってテーブルを引きます。`CortaoOccludedRays` の戻り値は、円が覆ったレイを示す16ビットのマスクです。
+
+```hlsl
+// サンプルループに入る前に occluded を 0 に初期化する。
+const float3 cap = float3(dot(capDirection, tangent),
+                          dot(capDirection, bitangent),
+                          dot(capDirection, normal));
+occluded |= CortaoOccludedRays(cap, relativeRadius);
+```
+
+例えば円Aがレイ0・1・2を覆い、円Bが1・2・3を覆うとします。ビットごとのORを取ると `0x0007 | 0x000E = 0x000F` になり、重なった1・2番を一度だけ数えられます。遮られた方向は4本なので、強度を適用する前の可視率は **12/16 = 0.75** です。今回の強度2では、この値を2乗した0.5625を10ビットに丸めてフィルターに使います。
+
+```hlsl
+// すべての円を評価した後で、可視本数と開いた方向を出力する。
+const uint visibleRays = CortaoRayCount - countbits(occluded);
+const float3 bent = CortaoBentNormal(occluded, tangent, bitangent, normal);
+output[pixel] = CortaoPackRaw(visibleRays, bent, normal);
+```
+
+本数だけでは「鉢が右にあるか、左にあるか」という向きの情報が失われます。Bent Normalは、遮られずに残ったレイの方向を足して正規化したものです。幾何法線とともに次のパスへ渡すので、同じ可視本数でも開けている側を区別できます。
+
+## Filter　鉢と床の境界で影がにじむのを抑える
+
+Filterは強度を適用した可視率を、中心と、上下左右に3画素離れた4地点で平均します。近傍が中心の接平面から離れるほど、また法線の向きが違うほど重みを小さくします。各近傍が寄与する量は次の計算です。
+
+```hlsl
+const float planeDistance = abs(dot(position - center, normal));
+const float normalAgreement = saturate(dot(normal, sampleNormal));
+const float weight = exp(-planeDistance / packet.depthSigmaMeters)
+                   * pow(normalAgreement, 8);
+const float visibleWeight = weight * visibility[tap];
+visibilitySum += visibleWeight;
+weightSum += weight;
+```
+
+最後に `visibilitySum / weightSum` を取ります。中心と有効な近傍がすべて完全に開いた値、またはすべて完全に閉じた値なら、どんな重みでも平均は同じです。その場合は位置や重みの計算を省けます。画面内の空間フィルターなので、カメラ移動時の安定性は動画で別に確かめる必要があります。
+
+## GPU時間　同じシェーダー変更を4組で確かめる
+
+RX 7700 XT（ドライバー32.0.32029.2010）、Direct3D 12、1080p、露出−6 EVのSponza回廊で比較しました。同じReleaseエディターで新旧のシェーダーを交互に使い、CORTAO以外の87項目は一致しています。各走行は96フレームの先頭20枚を除外。各版4走行・304フレーム、計608フレームで、走行中央値の中央値を比べました。
+
+<StackedBars title="CORTAOの処理時間がどこで減ったか" unit="ms" max={2}
+  series={["準備", "本体", "フィルター"]}
+  rows={[
+    {label:"変更前", values:[0, 1.127, 0.613]},
+    {label:"変更後", values:[0.099, 0.809, 0.224]},
+  ]}
+  conditions="Sponza回廊・1920 × 1080、各区間の走行中央値を4回で集計。" source="assets/sponza-ao/cortao-revisions.csv" />
+
+準備は0.099 ms増えましたが、本体は約0.318 ms、フィルターは約0.389 ms短くなりました。シーン全体は **13.549 → 12.568 ms**。AO合計はフレームごとに該当パスを合算してから中央値を取るため、グラフの各区間を丸めて足した値とはわずかに異なります。準備・本体・フィルターをまとめて変更した比較なので、個々の命令についての短縮量は切り分けていません。
+
+<p><a href={sitePath("assets/sponza-ao/cortao-revisions.csv")} download>変更前後のパス別時間とシーン全体・全608フレーム（CSV）</a></p>
+
+## 画質　平均誤差が小さくても輪郭を見る
+
+<figure class="media">
+  <a href={sitePath("assets/sponza-ao/cortao-revisions.png")}><img src={sitePath("assets/sponza-ao/cortao-revisions.png")} width="1400" height="318" loading="lazy" alt="Sponzaの柱と植木鉢を変更前・変更後・RGB差分の8倍表示で横に並べた比較画像。" /></a>
+  <figcaption>左から変更前、変更後、RGB絶対差の8倍表示。柱と鉢の448 × 252画素を等倍で切り出しています。</figcaption>
+</figure>
+
+<ComparisonTable caption="同じ視点の変更前後を8ビットRGBで照合。平均は全RGB成分の絶対差"
+  columns={["視点・条件", "解像度", "平均絶対差（階調）", "各成分差が2以内の画素", "最大成分差"]}
+  rows={[
+    ["回廊・透視", "1920 × 1080", "0.161", "97.78%", "176"],
+    ["柱の近く・透視", "1280 × 720", "0.269", "96.44%", "183"],
+    ["柱の近く・正投影", "800 × 448", "0.239", "96.48%", "128"],
+    ["AO強度0", "640 × 360", "0.000", "100.00%", "0"],
+  ]} />
+
+回廊の切り出し部分の平均差は0.132階調です。深度と法線を丸めると、円の境界でレイが1本入るか外れるかが変わり、フィルターの重みも変化します。全体平均と局所最大の開きは、同条件の差分を拡大して見る理由になります。ここで比較したのは修正前の画像との近さです。三角形をレイトレースした基準画像との誤差や、カメラ移動時のノイズについては、この静止画から結論を出せません。
+
+<p><a href={sitePath("assets/sponza-ao/cortao-image-differences.json")} download>4条件の画像差分統計（JSON）</a>　<a href={sitePath("projects/syfengine/ao/#contact")}>SSAO・GTAOと同じ鉢の陰影を見比べる</a></p>

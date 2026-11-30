@@ -1,16 +1,16 @@
 ---
 title: SponzaのAO比較
-summary: 同じ回廊をAOなし・SSAO・GTAO・CORTAOで描画し、柱や植木鉢の陰影と1フレームのGPU時間を比較しました。
+summary: RX 7700 XT・1080pの5回測定ではSSAOが1.043 msで最短でした。CORTAOはGTAOより0.073 ms短く、植木鉢の溝に影が付きます。別の8回測定と、床に出たGTAOの輪郭も比較します。
 category: Research
 alsoIn: [Comparison]
 published: 2026-11-29
 updated: 2026-11-30
 status: 実測
-tags: [SyfEngine, 環境遮蔽, GPU計測]
+tags: [SyfEngine, 環境遮蔽, GPU計測, CORTAO]
 technologies: [Direct3D 12, HLSL]
 thumbnail: { file: sponza-ao/comparison-640.webp, alt: Sponzaの同じ回廊を4条件で描画した比較画像 }
 permalink: projects/syfengine/ao/
-related: [ao-pass-budget, gpu-timestamps]
+related: [cortao, ao-pass-budget, gpu-timestamps]
 references:
   - { title: 撮影画像と計測CSVの公開時点（サイトのコミット3091960）, url: 'https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao' }
   - { title: Sponza（モデル © 2016 Crytek）／Khronos glTF Sample Assets, url: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza' }
@@ -25,7 +25,21 @@ import HardwareSpec from "../../components/HardwareSpec.astro";
 import { aoChart, methods, methodName, summary, runTableRows } from "../../lib/ao";
 import { sitePath } from "../../lib/site";
 
-## 研究の問い
+## 鉢の溝と床の接地影で方式を選ぶ
+
+環境遮蔽（AO）で差が出たのは、回廊の左手前にある鉢です。SSAOでは鉢の脇に明るい床が残り、GTAOでは鉢の奥まで影が広がりました。CORTAOでは鉢の溝に陰影が付き、葉には粒が見えます。カメラと露出を固定し、半径1 m・強度2でこの違いを比べました。
+
+<ComparisonTable caption="固定視点・固定露出で見えた各方式のメリットとデメリット"
+  columns={["方式", "メリット", "デメリット"]}
+  rows={[
+    ["SSAO", "5回測定でAOが最短。柱際に細い接触影が付く", "鉢の奥や側面には明るい床が残る"],
+    ["GTAO", "鉢の奥の床まで、なだらかに暗くなる", "この3方式でAOが最も重い。別視点では床に余分な輪郭も出た"],
+    ["CORTAO", "鉢の溝と柱の根元に影が付き、GTAOよりAO時間が短い", "葉と石に細かな粒が見える。SSAOより約0.095 ms重い"],
+  ]} />
+
+<p>最初の5回測定で最も軽かったのはSSAOです。その後、シェーダーを改良した別の計測では、同じGPUでCORTAOが1.006 ms、SSAOが1.043 msとなり、順位が入れ替わりました。<a href={sitePath("articles/ao-pass-budget/")}>シェーダー変更前後の計測記録</a></p>
+
+## 同じ回廊を4条件で見る
 
 固定視点でAOの方式だけを変えたとき、接地部の陰影と処理時間はどのように変わるか。フィルターを含むAOパスの時間と、シーン全体の時間をそれぞれ測り、陰影が出た場所を完成画像で照合しました。
 
@@ -43,7 +57,7 @@ import { sitePath } from "../../lib/site";
 
 この条件でAO合計が最短だった方式はSSAOの **1.043 ms** でした。CORTAOはGTAOよりAO合計で **0.073 ms（6.0%）**、シーン全体の代表値で **0.072 ms** 短くなりました。同じ回どうしで比べたシーン全体の差は0.006～0.152 msです。
 
-変化した画素は、AOなしを基準に8ビットRGBのいずれかが8階調以上変わった画素です。変化量には影の広さと強さの両方が影響します。
+変化した画素は、AOなしを基準に8ビットRGBのいずれかが8階調以上変わった画素です。GTAOの25.51%には、鉢から離れた床まで暗くなった分も入ります。この指標が測るのは画像への影響範囲です。陰影の正確さを判定するには、同じ視点の参照画像が必要です。
 
 ## 柱と植木鉢に出る違い <span id="contact"></span>
 
@@ -66,6 +80,45 @@ import { sitePath } from "../../lib/site";
   rows={runTableRows("scene")} />
 
 <p><a href={sitePath("assets/sponza-ao/runs.csv")} download>各回の内訳 CSV（20行）</a>　<a href={sitePath("assets/sponza-ao/frames.csv")} download>全フレーム CSV（1,520行）</a></p>
+
+## 別の8回でも順位は続くか
+
+同じGPU・解像度・回廊で、4方式が各実行順を2回ずつ担当した別の記録があります。各走行の先頭20フレームを除き、残り76フレームの中央値を取り直しました。CORTAOのAO合計は8回のうち6回でGTAOを下回りました。1回目はGTAOが0.908 ms、CORTAOが1.129 msで、5回測定とは順位が逆です。
+
+<ComparisonTable caption="各実験内の走行中央値を比較。AO時間の単位はms"
+  columns={["実験", "SSAO", "GTAO", "CORTAO", "CORTAOがGTAOより短い回数（AO／シーン）"]}
+  rows={[
+    ["4方式 × 5回", "1.043", "1.211", "1.138", "5/5 ／ 5/5"],
+    ["4方式 × 8回", "1.034", "1.202", "1.129", "6/8 ／ 5/8"],
+  ]} />
+
+8回とも同じ場面を描いても、走行別のAO中央値はGTAOで0.908～1.203 ms、CORTAOで0.950～1.132 msに広がりました。両方の実験で代表値の順位は一致しますが、個々の走行には逆転があります。2つの記録は個別に集計し、それぞれの実行順とばらつきを残しています。
+
+<p><a href={sitePath("assets/sponza-ao/eight-runs.csv")} download>8回測定の全2,432フレーム（CSV）</a></p>
+
+## GTAOの輪郭を減らすと、何を失うか
+
+別の検証では、赤い幕の前の鉢と柱を見下ろすと、離れた床に角張った影が何重にも現れました。元のGTAOでは隣り合う画素が同じ方向と距離を調べ、半径の端にある遮蔽物にも大きな重みを与えていました。画素ごとにサンプルの方向・距離を分散する試作と、半径の端で寄与を弱める試作を同じカメラで比較しました。
+
+<figure class="media">
+  <a href={sitePath("assets/sponza-ao/gtao-halo.png")}><img src={sitePath("assets/sponza-ao/gtao-halo.png")} width="1208" height="552" loading="lazy" alt="左の変更前は鉢から離れた床に角張った影が何重にも出ている。右の採用版は根元の影を保ち、離れた輪郭が薄い。" /></a>
+  <figcaption>752 × 424、露出−7.6 EV、半径1 m、強度2。上段は同じ視点、下段は鉢と柱の等倍画像です。</figcaption>
+</figure>
+
+<ComparisonTable caption="保存画像から再集計したGTAOの画質。RGBは8ビット、単位は階調"
+  columns={["変更内容", "床の平均絶対誤差", "床の絶対誤差 p95", "鉢の接地部の暗化量"]}
+  rows={[
+    ["変更前", "10.96", "45", "49.78"],
+    ["サンプル位置を分散", "5.46", "22", "45.01"],
+    ["遠い遮蔽物の寄与を減衰", "4.17", "17", "44.91"],
+    ["採用版", "3.40", "13", "47.68"],
+  ]} />
+
+床の19,392画素では、同じ深度を1,536サンプルで評価した参照画像とのRGB成分差を使いました。鉢の接地部610画素は、AOなしから何階調暗くなったかを測っています。採用版はサンプル数を32に保ち、方向の分散と距離減衰に加えて、傾いた平面が自分を暗くする分を補正しました。余分な輪郭が薄くなり、接地部には変更前に近い暗さが残っています。
+
+代償は処理時間です。回廊を1080pで変更前後各5回測ると、GTAO合計は **1.207 → 1.358 ms**、シーン全体は **8.031 → 8.194 ms** でした。フィルターはどちらも0.336 msで、増加はGTAO本体に現れました。冒頭の方式比較とはシェーダーの版が異なるため、この修正の負荷は同じ検証内の前後で評価しています。
+
+<p><a href={sitePath("assets/sponza-ao/gtao-halo-runs.csv")} download>輪郭修正のGPU時間・全10走行（CSV）</a>　<a href={sitePath("assets/sponza-ao/gtao-halo-samples.zip")} download>画質比較に使ったPNG 6枚と床・接地部のマスク（ZIP）</a></p>
 
 ## 再現条件と制約 <span id="setup"></span>
 

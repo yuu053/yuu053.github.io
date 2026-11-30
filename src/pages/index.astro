@@ -11,14 +11,14 @@ const entries = await newestEntries();
 const featured = entries.find(entry => entry.id === "sponza-ao")!;
 const assets = sitePath("assets/sponza-ao/");
 ---
-<Layout title="Graphics Research" description="yuu053のゲームエンジン開発・グラフィックス研究。SyfEngineのレンダリング画像、GPUの計測データ、ModelQAの設計と開発記録を公開しています。" active="Home">
+<Layout title="Graphics Research" description="ゲームプログラマyuu053のポートフォリオです。SyfEngineの描画処理とGPU計測、3Dモデル検証ツールModelQAの実装を紹介します。" active="Home">
   <div class="masthead"><div class="shell hero">
     <div class="hero-copy">
       <p class="kicker ruled">Graphics engineering</p>
       <h1 lang="en">Graphics<br />Research<span>.</span></h1>
-      <p class="hero-lead">ゲームエンジンと描画技術の研究ノート。</p>
-      <p class="hero-summary">yuu053が、C++とDirectX 12で作った描画基盤の設計、レンダリング結果、GPUの実測データを公開しています。</p>
-      <div class="hero-actions"><a class="button bright" href={entryPath(featured)}><Icon name="book" />注目の研究を読む</a><a class="text-link" href={sitePath("projects/")}>プロジェクト一覧</a></div>
+      <p class="hero-lead">ゲームエンジンの描画処理と、3Dモデルの検査ツールを作っています。</p>
+      <p class="hero-summary">SyfEngineではC++とHLSLで描画基盤を実装し、同じシーンの画像とGPU時間を比べながら改良しています。ModelQAではモデルを読み込み、形状や材質の問題を調べてレポートに残す機能を担当しました。</p>
+      <div class="hero-actions"><a class="button bright" href={entryPath(featured)}><Icon name="book" />SponzaのAO比較を読む</a><a class="text-link" href={sitePath("projects/")}>プロジェクト一覧</a></div>
     </div>
     <figure class="viewport">
       <div class="viewport-bar"><span><Icon name="frame" size={15} /> Render viewport</span><span>SyfEngine / DX12</span></div>
@@ -27,8 +27,8 @@ const assets = sitePath("assets/sponza-ao/");
     </figure>
   </div></div>
   <section class="shell home-section feature-spread" aria-labelledby="featured">
-    <div><p class="kicker ruled">Featured research</p><h2 id="featured">Sponzaの環境遮蔽を<br class="desktop-break" />比較する。</h2>
-    <p class="feature-deck">柱の根元や鉢の陰影は、描画方式によってどこまで変わるのか。固定視点の画像と、4条件・1,520フレームの計測記録を照らし合わせました。</p>
+    <div><p class="kicker ruled">Featured research</p><h2 id="featured">Sponzaの環境遮蔽を<br class="desktop-break" />比較する</h2>
+    <p class="feature-deck">同じ鉢を描いても、SSAOは根元に細く影を落とし、GTAOは奥の床まで暗くします。グラフはRX 7700 XTで4条件を各5回、計1,520フレーム測った結果です。</p>
     <a class="ink-link" href={entryPath(featured)}>画像と検証条件を見る</a></div>
     <BenchmarkChart {...aoChart} />
   </section>

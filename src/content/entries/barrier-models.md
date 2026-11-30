@@ -1,12 +1,12 @@
 ---
 title: Enhanced BarriersとLegacy Barriersをどう選ぶか
-summary: 描画先のテクスチャを後続パスから読む場面を例に、同期の表現力、導入コスト、対応機種の確認方法を比較します。
+summary: Enhanced Barriersでは、次のパスが読むテクスチャについて、待ち合わせる処理とアクセスの種類を個別に指定できます。描画先をポストプロセスで読む例で、Legacy Barriersとの違いを説明します。
 category: Comparison
 published: 2026-11-30
 status: 技術解説
 tags: [同期, リソース管理, Direct3D 12]
 technologies: [Direct3D 12, Enhanced Barriers]
-related: [gpu-timestamps]
+related: [syfengine-frame, gpu-timestamps]
 references:
   - { title: Enhanced Barriers ／Microsoft DirectX-Specs, url: 'https://microsoft.github.io/DirectX-Specs/d3d/D3D12EnhancedBarriers.html' }
   - { title: Using Resource Barriers to Synchronize Resource States ／Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3d12/using-resource-barriers-to-synchronize-resource-states-in-direct3d-12' }

@@ -4,9 +4,9 @@ import EntryList from "../components/EntryList.astro";
 import { newestEntries, sitePath } from "../lib/site";
 export function getStaticPaths() {
   const sections = [
-    { name: "Research", label: "技術研究", description: "仮説から実装、計測条件、結果までを追える実験記録。画像と元データを一緒に掲載しています。" },
-    { name: "Optimization", label: "最適化と計測", description: "CPU・GPUの処理負荷を調べる記録。計測区間、分布、パスの内訳から改善の判断材料を読み取ります。" },
-    { name: "Comparison", label: "技術比較", description: "性能、画質、実装コスト、互換性を見ながら、使う条件によって変わる技術の選び方を整理します。" },
+    { name: "Research", label: "技術研究", description: "SyfEngineの描画パイプラインとシェーダーの実装を紹介します。画質やGPU時間を比較した記事には、描画条件と元の計測データも載せています。" },
+    { name: "Optimization", label: "最適化と計測", description: "SyfEngineでどの処理に時間がかかり、実装を変えると何が改善したかを、パスごとのGPU時間と完成画像から調べました。" },
+    { name: "Comparison", label: "技術比較", description: "環境遮蔽の方式やDirect3D 12の同期方法を比較しています。画質、GPU時間、対応機種など、使い分けの根拠を記事ごとに示します。" },
     { name: "Articles", label: "技術記事一覧", description: "技術研究、比較実験、設計判断、実装解説を公開日の新しい順に掲載しています。" },
   ];
   return sections.map(section => ({ params: { section: section.name.toLowerCase() }, props: { section } }));
