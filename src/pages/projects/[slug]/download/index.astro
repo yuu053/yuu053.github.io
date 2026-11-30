@@ -1,0 +1,40 @@
+---
+import Layout from "../../../../layouts/Layout.astro";
+import { products } from "../../../../data.mjs";
+import { sitePath } from "../../../../lib/site";
+export function getStaticPaths() {
+  return products.filter(product => product.downloads).map(product => ({ params: { slug: product.slug }, props: { product } }));
+}
+const { product } = Astro.props;
+const repository = product.repository;
+---
+<Layout title={product.name + " ダウンロード"} description={product.name + "の最新版・過去バージョンの配布ファイルと公開日、変更履歴。"} image={product.image} active="Projects">
+  {repository && <script slot="head" is:inline type="module" src={sitePath("assets/downloads.mjs")}></script>}
+  <div class="shell page download-page">
+    <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span><a href={sitePath(`projects/${product.slug}/`)}>{product.name}</a><span>/</span>ダウンロード</nav>
+    <header class="page-head"><p class="kicker ruled">Releases</p><h1>{product.name} ダウンロード</h1><p>バージョンを選択して、公開日、変更履歴、配布ファイルを確認できます。</p></header>
+    <div class="version-panel" id="download-panel" data-repository={repository ?? ""}>
+      <div><label for="version">バージョン</label>
+        <select id="version" disabled><option>{repository ? "バージョンを読み込み中…" : "配布元未設定"}</option></select>
+        <div id="release-meta" hidden><p><strong id="release-name"></strong></p><p><span id="release-channel"></span>　<time id="release-date"></time></p></div>
+      </div>
+      <section aria-labelledby="distribution-heading"><h2 id="distribution-heading" tabindex="-1">配布ファイル</h2>
+        <p id="fetch-status" role="status">{repository ? "" : "配布元のリポジトリが設定されていません。"}</p>
+        <p id="download-notice" hidden></p><noscript><p>バージョンの選択にはJavaScriptが必要です。GitHub Releasesから配布ファイルを取得できます。</p></noscript>
+        <button class="button secondary" id="disabled-download" type="button" disabled>ダウンロード</button>
+        <ul id="assets" role="list" hidden></ul><button class="button secondary" id="retry" type="button" hidden>再試行</button>
+        {repository && <p><a href={`https://github.com/${repository}/releases`}>GitHub Releasesを見る</a></p>}
+      </section>
+    </div>
+    <section class="content-block" id="release-notes"><h2>変更履歴</h2><div id="notes-content">リリースを選択すると変更履歴が表示されます。</div>
+    <p><a id="selected-release" hidden>GitHubでこのリリースを見る</a></p><p id="updated" hidden>一覧の取得日時 <time id="updated-at"></time></p></section>
+    {product.downloads?.instructions && <section class="content-block" id="install-guide"><h2>使い方</h2><p>{product.downloads.instructions}</p></section>}
+  </div>
+</Layout>
+<style>
+.download-page{max-width:65rem}.page-head h1{font-size:clamp(2.1rem,4vw,3.8rem)}
+.version-panel{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:1.5rem;padding:clamp(1rem,3vw,2rem);border:1px solid var(--rule);background:var(--white)}
+.version-panel label{font-weight:650}.version-panel select{display:block;width:100%;padding:.65rem;margin:.5rem 0;background:var(--paper);border:1px solid var(--rule)}
+.version-panel section>*+*{margin-top:.65rem}.version-panel h2{font-size:1.25rem}#download-notice{border-left:3px solid #996018;padding:.4rem .8rem}#assets{padding:0;list-style:none}#assets :global(small){display:block;color:var(--secondary)}#notes-content :global(h3){margin-block:1rem .3rem}#notes-content{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:42rem){.version-panel{grid-template-columns:1fr}}
+</style>

@@ -1,0 +1,82 @@
+---
+title: SponzaのAO比較
+summary: 同じ回廊をAOなし・SSAO・GTAO・CORTAOで描画し、柱や植木鉢の陰影と1フレームのGPU時間を比較しました。
+category: Research
+alsoIn: [Comparison]
+published: 2026-11-29
+updated: 2026-11-30
+status: 実測
+tags: [SyfEngine, 環境遮蔽, GPU計測]
+technologies: [Direct3D 12, HLSL]
+thumbnail: { file: sponza-ao/comparison-640.webp, alt: Sponzaの同じ回廊を4条件で描画した比較画像 }
+permalink: projects/syfengine/ao/
+related: [ao-pass-budget, gpu-timestamps]
+references:
+  - { title: 撮影画像と計測CSVの公開時点（サイトのコミット3091960）, url: 'https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao' }
+  - { title: Sponza（モデル © 2016 Crytek）／Khronos glTF Sample Assets, url: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza' }
+  - { title: Kloofendal 48d Partly Cloudy (Pure Sky) ／Greg Zaal・Jarod Guest, url: 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky' }
+---
+
+import AoGallery from "../../components/AoGallery.astro";
+import BenchmarkChart from "../../components/BenchmarkChart.astro";
+import ComparisonTable from "../../components/ComparisonTable.astro";
+import ImageComparison from "../../components/ImageComparison.astro";
+import HardwareSpec from "../../components/HardwareSpec.astro";
+import { aoChart, methods, methodName, summary, runTableRows } from "../../lib/ao";
+import { sitePath } from "../../lib/site";
+
+## 研究の問い
+
+固定視点でAOの方式だけを変えたとき、接地部の陰影と処理時間はどのように変わるか。フィルターを含むAOパスの時間と、シーン全体の時間をそれぞれ測り、陰影が出た場所を完成画像で照合しました。
+
+<AoGallery />
+
+<a href={sitePath("assets/sponza-ao/comparison.webp")}>4条件を並べた比較画像を開く</a>
+
+## 1フレームのGPU時間 <span id="cost"></span>
+
+<BenchmarkChart {...aoChart} />
+
+<ComparisonTable caption="各方式を5回測定した中央値と、AOなしから変化した画素の割合"
+  columns={["方式", "AO合計 (ms)", "シーン全体 (ms)", "変化した画素"]}
+  rows={summary.map((row,i) => [methodName(row.method), row.ao.toFixed(3), row.scene.toFixed(3), ["—","6.31%","25.51%","16.65%"][i]])} />
+
+この条件でAO合計が最短だった方式はSSAOの **1.043 ms** でした。CORTAOはGTAOよりAO合計で **0.073 ms（6.0%）**、シーン全体の代表値で **0.072 ms** 短くなりました。同じ回どうしで比べたシーン全体の差は0.006～0.152 msです。
+
+変化した画素は、AOなしを基準に8ビットRGBのいずれかが8階調以上変わった画素です。変化量には影の広さと強さの両方が影響します。
+
+## 柱と植木鉢に出る違い <span id="contact"></span>
+
+左手前の柱と床の境目に注目してください。SSAOは柱際に細く影を付け、GTAOは鉢の奥まで影を広げます。CORTAOでは鉢の溝に影が付き、石や葉には細かな粒も見えます。
+
+<ImageComparison width={960} height={540}
+  before={{file:"sponza-ao/off-960.webp",full:"sponza-ao/off.webp",label:"AOなし",alt:"環境遮蔽を無効にした回廊。柱と鉢の周りの床が明るい。"}}
+  after={{file:"sponza-ao/gtao-960.webp",full:"sponza-ao/gtao.webp",label:"GTAO",alt:"同じ回廊にGTAOを適用。鉢の奥の床まで陰影が広がっている。"}}
+  caption="同一視点・同一露出の床と柱。左がAOなし、右がGTAOです。" />
+
+<figure class="media"><a href={sitePath("assets/sponza-ao/contact.webp")}><img src={sitePath("assets/sponza-ao/contact.webp")} width="960" height="1301" loading="lazy" alt="4条件の接地部とAOなしに対するRGB絶対差。左が完成画像、右が絶対差を4倍に強調した画像。" /></a><figcaption>左手前の448 × 252画素を等倍で切り出した画像と、RGB絶対差の4倍表示。<a href={sitePath("assets/sponza-ao/contact.webp")}>等倍で見る</a></figcaption></figure>
+
+## 5回の測定値 <span id="samples"></span>
+
+各回で96フレームを描画し、先頭20フレームを除いた76フレームの中央値を取りました。表の代表値は5つの中央値の中央値です。実行順を毎回1方式ずつずらし、各方式が先頭に固定されるのを避けました。
+
+<ComparisonTable caption="AO合計 (ms)" columns={["測定回", ...methods.map(methodName)]}
+  rows={runTableRows("ao")} />
+<ComparisonTable caption="シーン全体 (ms)" columns={["測定回", ...methods.map(methodName)]}
+  rows={runTableRows("scene")} />
+
+<p><a href={sitePath("assets/sponza-ao/runs.csv")} download>各回の内訳 CSV（20行）</a>　<a href={sitePath("assets/sponza-ao/frames.csv")} download>全フレーム CSV（1,520行）</a></p>
+
+## 再現条件と制約 <span id="setup"></span>
+
+<HardwareSpec items={[
+  ["GPU / ドライバ","AMD Radeon RX 7700 XT / 32.0.32029.2010"],
+  ["OS / API","Windows x64 / Direct3D 12"],
+  ["ビルド","GPU時間はRelease版エディターで計測。完成画像はDebug版で同じシーンをGPUから読み戻し。"],
+  ["シーン / 解像度","Sponza回廊、1920 × 1080。カメラ位置（−10.5, 1.45, 0.55）m、垂直視野角65°、固定露出−6 EV、環境光150 cd/m²。"],
+  ["AO設定","半径1.0 m、強度2.0、深度シグマ0.1 m、マルチバウンス無効。AOなしではAOパスが0件。"],
+  ["計測区間","GPUタイムスタンプで同一フレーム内のAOパスを合計。シーン全体はシーン描画の開始から終了まで。エディターUIと画面表示待ちは集計外。"],
+  ["公開記録にない項目","CPU、RAM、Windowsの詳細ビルド、Shader Model、コンパイラと最適化フラグ、エンジンのコミットID。"]
+]} />
+
+同じカメラと露出で4条件を撮り、GPU時間は画像の読戻しを含まない実行で取得します。今回の結果が対象とするのはこのGPU・視点・AO設定です。移動時のちらつきや他のGPUでの傾向は未検証です。

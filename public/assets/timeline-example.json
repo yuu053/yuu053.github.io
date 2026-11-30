@@ -1,0 +1,12 @@
+{
+  "title": "CPUとGPUの処理区間（説明用サンプル）",
+  "unit": "ms",
+  "duration": 4,
+  "intervals": [
+    { "lane": "CPU", "task": "コマンドの記録", "start": 0, "end": 1 },
+    { "lane": "Direct Queue", "task": "描画", "start": 1, "end": 3.5 },
+    { "lane": "Compute Queue", "task": "独立した計算", "start": 1.5, "end": 3 }
+  ],
+  "note": "時刻の読み方を示す架空の区間。すべて同じ時刻原点を仮定しています。",
+  "source": "assets/timeline-example.json"
+}

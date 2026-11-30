@@ -1,0 +1,18 @@
+---
+import { methods, methodName } from "../lib/ao";
+import { sitePath } from "../lib/site";
+const descriptions = [
+  "柱や鉢の周囲に元からある陰影を確認できる基準画像。", "柱の下端と床の境に細い影が付き、鉢の脇には明るい床が残る。",
+  "鉢の奥の床まで影が広がり、柱の根元がなだらかに暗くなる。", "鉢の溝と柱の根元に陰影が付き、葉や石の表面には細かな粒が見える。",
+];
+const folder = sitePath("assets/sponza-ao/");
+---
+<fieldset class="viewer"><legend>同じ視点で完成画像を切り替える</legend>
+  {methods.map((method, i) => <><input type="radio" id={"ao-" + method} name="ao-view" checked={i === 0} /><label for={"ao-" + method}>{methodName(method)}</label></>)}
+  <div class="frames">{methods.map((method, i) => <figure id={"image-" + method} class="media"><img src={folder + method.toLowerCase() + "-960.webp"} alt={methodName(method) + "。" + descriptions[i]} width="960" height="540" loading={i ? "lazy" : "eager"} /><figcaption>{descriptions[i]}　<a href={folder + method.toLowerCase() + ".webp"}>原寸 1920 × 1080</a></figcaption></figure>)}</div>
+</fieldset>
+<style>
+.viewer{border:0;padding:0;min-width:0}.viewer legend{font-weight:650;margin-bottom:.6rem}.viewer input{position:absolute;width:1px;height:1px;opacity:0}.viewer label{cursor:pointer;display:inline-block;padding:.34rem .65rem;border:1px solid #85947f;background:var(--white);margin:0 .25rem .45rem 0;font:.9rem/1.6 var(--mono)}
+.viewer input:checked+label{background:var(--night);color:var(--lime)}.viewer input:focus-visible+label{outline:3px solid var(--green);outline-offset:2px}.frames figure{display:none}
+#ao-Off:checked~.frames #image-Off,#ao-SSAO:checked~.frames #image-SSAO,#ao-GTAO:checked~.frames #image-GTAO,#ao-CORTAO:checked~.frames #image-CORTAO{display:block}
+</style>

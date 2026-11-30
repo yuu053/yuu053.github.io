@@ -1,0 +1,11 @@
+---
+import { sitePath } from "../lib/site";
+interface Props { title:string; unit:string; duration:number; intervals:{lane:string; task:string; start:number; end:number}[]; note:string; source:string }
+const { title, unit, duration, intervals, note, source } = Astro.props;
+if (duration <= 0 || intervals.some(i => i.start < 0 || i.end <= i.start || i.end > duration)) throw new Error(`タイムラインの区間が不正です: ${title}`);
+---
+<figure class="timeline"><figcaption><strong>{title}</strong></figcaption>
+  {intervals.map(i => <div class="interval"><b>{i.lane}</b><div class="track" aria-hidden="true"><i style={`left:${100*i.start/duration}%;width:${100*(i.end-i.start)/duration}%`}></i></div><span>{i.task} · {i.start} ～ {i.end} {unit}</span></div>)}
+  <p class="scale">共通時刻　0 ～ {duration} {unit}</p><p class="figure-note">{note} · <a href={sitePath(source)}>入力 JSON</a></p>
+</figure>
+<style>.timeline{padding:1rem;background:var(--white);border:1px solid var(--rule)}.interval{display:grid;grid-template-columns:6.6rem 1fr;align-items:center;gap:.1rem .65rem;margin:.65rem 0}.interval b,.scale{font:.85rem var(--mono)}.interval span{grid-column:2;font-size:.84rem;color:var(--secondary)}.track{position:relative;height:.75rem;background:var(--tint)}.track i{position:absolute;height:100%;background:#648741}.scale{text-align:right;margin:.5rem 0}</style>

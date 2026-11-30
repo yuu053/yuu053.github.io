@@ -1,4 +1,4 @@
-import { releaseLink } from "./assets/github-urls.mjs";
+import { releaseLink } from "../public/assets/github-urls.mjs";
 
 export async function fetchReleaseSnapshot(product, request = fetch) {
   const endpoint = `https://api.github.com/repos/${product.repository}/releases`;

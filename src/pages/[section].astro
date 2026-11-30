@@ -1,0 +1,37 @@
+---
+import Layout from "../layouts/Layout.astro";
+import EntryList from "../components/EntryList.astro";
+import { newestEntries, sitePath } from "../lib/site";
+export function getStaticPaths() {
+  const sections = [
+    { name: "Research", label: "技術研究", description: "仮説から実装、計測条件、結果までを追える実験記録。画像と元データを一緒に掲載しています。" },
+    { name: "Optimization", label: "最適化と計測", description: "CPU・GPUの処理負荷を調べる記録。計測区間、分布、パスの内訳から改善の判断材料を読み取ります。" },
+    { name: "Comparison", label: "技術比較", description: "性能、画質、実装コスト、互換性を見ながら、使う条件によって変わる技術の選び方を整理します。" },
+    { name: "Articles", label: "技術記事一覧", description: "技術研究、比較実験、設計判断、実装解説を公開日の新しい順に掲載しています。" },
+  ];
+  return sections.map(section => ({ params: { section: section.name.toLowerCase() }, props: { section } }));
+}
+const { section } = Astro.props;
+const entries = await newestEntries();
+const all = section.name === "Articles";
+const visible = all ? entries : entries.filter(({ data }) =>
+  data.category === section.name || data.alsoIn.some(category => category === section.name));
+const tags = [...new Set(visible.flatMap(entry => entry.data.tags))].sort();
+const categories = [...new Set(entries.flatMap(({ data }) => [data.category, ...data.alsoIn]))].sort();
+---
+<Layout title={section.name} description={section.description} active={section.name}>
+  {all && <script slot="head" is:inline type="module" src={sitePath("assets/entry-filter.mjs")}></script>}
+  <div class="shell page">
+  <header class="page-head"><p class="kicker ruled">{section.label}</p><h1>{section.name}</h1><p>{section.description}</p></header>
+  {all && <form class="archive-form" id="entry-filter" hidden role="search" aria-label="記事の絞り込み">
+    <label>キーワード<input type="search" name="q" placeholder="タイトル・概要・技術名" /></label>
+    <label>カテゴリ<select name="category"><option value="">すべてのカテゴリ</option>{categories.map(label => <option>{label}</option>)}</select></label>
+    <label>タグ<select name="tag"><option value="">すべてのタグ</option>{tags.map(tag => <option>{tag}</option>)}</select></label>
+    <button type="reset" class="button secondary">リセット</button>
+  </form>}
+  <div class="list-head"><h2>{all ? "すべての記事" : section.label + "の記事"}</h2><p role="status" id="entry-count">{visible.length} 件</p></div>
+  <EntryList entries={visible} />
+  {all && <p id="no-entries" hidden>条件に一致する記事がありません。キーワードやタグを変更してください。</p>}
+  <p class="archive-more"><a href={sitePath(all ? "search/" : "articles/")}>{all ? "サイト全体の本文を検索" : "すべての記事を見る"}</a></p>
+</div></Layout>
+<style>.archive-form{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.8rem;background:var(--tint);border-block:1px solid var(--rule);padding:1rem;margin-bottom:2rem}.archive-form label{flex:1 1 10rem;font-size:.9rem;font-weight:600}.archive-form input,.archive-form select{display:block;width:100%;min-height:2.7rem;background:var(--white);border:1px solid #889584;margin-top:.28rem;padding:.45rem .65rem}.list-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:.65rem}.list-head h2{font-size:1.2rem}.list-head p{font: .88rem var(--mono);color:var(--secondary)}.archive-more,#no-entries{margin-top:1.5rem}</style>

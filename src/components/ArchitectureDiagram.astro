@@ -1,0 +1,27 @@
+---
+interface DiagramNode { id: string; name: string; detail: string; from?: string[] }
+interface Props { title: string; stages: {label: string; nodes: DiagramNode[]}[]; description: string }
+const { title, stages, description } = Astro.props;
+const column = 212, box = 180, row = 74;
+const gridHeight = Math.max(...stages.map(stage => stage.nodes.length)) * row;
+const nodes = stages.flatMap((stage, col) => stage.nodes.map((node, i) => ({
+  ...node, x: col * column, y: 28 + gridHeight * (i + .5) / stage.nodes.length,
+})));
+const byId = new Map(nodes.map(node => [node.id, node]));
+const edges = nodes.flatMap(target => (target.from ?? []).map(id => {
+  const source = byId.get(id);
+  if (!source || source.x >= target.x) throw new Error(`図の入力元を確認してください: ${title} / ${id}`);
+  return { source, target };
+}));
+---
+<figure class="diagram"><figcaption><strong>{title}</strong></figcaption>
+  <svg viewBox={`-2 0 ${(stages.length-1)*column+box+4} ${gridHeight+34}`} role="img" aria-label={title}>
+    <desc>{edges.map(({source,target}) => source.name + "から" + target.name).join("。")}</desc>
+    {stages.map((stage,i) => <text x={i*column+2} y="16" class="stage">{stage.label}</text>)}
+    {edges.map(({source,target}) => <g class="edge"><path d={`M ${source.x+box} ${source.y} C ${source.x+box+20} ${source.y}, ${target.x-20} ${target.y}, ${target.x-3} ${target.y}`} /><path d={`m ${target.x-7} ${target.y-4} 5 4 -5 4`} /></g>)}
+    {nodes.map(node => <g><rect x={node.x} y={node.y-25} width={box} height="50" /><text class="node" x={node.x+8} y={node.y-4}>{node.name}</text><text class="detail" x={node.x+8} y={node.y+15}>{node.detail}</text></g>)}
+  </svg>
+  <ol class="mobile-flow">{stages.map(stage => <li><b>{stage.label}</b><ul>{stage.nodes.map(node => <li>{node.name} <small>{node.detail}{node.from && "（入力元：" + node.from.map(id => byId.get(id)?.name).join("、") + "）"}</small></li>)}</ul></li>)}</ol>
+  <p class="figure-note">{description}</p>
+</figure>
+<style>.diagram{padding:1rem;background:var(--white);border:1px solid var(--rule)}svg{display:block;width:100%;height:auto;margin:1rem 0}rect{fill:var(--tint);stroke:var(--rule)}text{fill:var(--ink);font-family:var(--sans)}.stage{fill:var(--green);font:600 15px var(--sans)}.node{font-weight:650;font-size:15px}.detail{font-size:12px}.edge{fill:none;stroke:var(--green);stroke-width:1.8}.mobile-flow{display:none;padding-left:1.3rem}.mobile-flow ul{padding-left:1.15rem}.mobile-flow small{display:block;color:var(--secondary)}@media(max-width:38rem){svg{display:none}.mobile-flow{display:block;margin:.8rem 0}.mobile-flow>li+li{margin-top:.55rem}}</style>

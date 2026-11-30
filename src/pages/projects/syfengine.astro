@@ -1,0 +1,20 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { newestEntries, sitePath } from "../../lib/site";
+import EntryList from "../../components/EntryList.astro";
+import VideoPlayer from "../../components/VideoPlayer.astro";
+const entries = (await newestEntries()).filter(entry => entry.data.tags.includes("SyfEngine"));
+---
+<Layout title="SyfEngine" description="自作ゲームエンジンSyfEngineのDirectX 12レンダリングと、Sponzaでの環境遮蔽の検証記録。" active="Projects">
+  <div class="shell page"><nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span>SyfEngine</nav>
+  <header class="page-head"><p class="kicker ruled">Game engine</p><h1>SyfEngine</h1><p>DirectX 12を使う自作ゲームエンジンです。Sponza回廊のカメラと照明を固定し、環境遮蔽の方式を入れ替えて陰影と処理時間を調べました。</p></header>
+  <VideoPlayer file="assets/sponza-ao/ao-methods.mp4" poster="assets/sponza-ao/viewport-1280.webp" captions="assets/sponza-ao/ao-methods.ja.vtt" width={960} height={540}
+    caption="SponzaのAO比較デモ（無音）。固定視点で撮影した4枚の実キャプチャを、AOなし・SSAO・GTAO・CORTAOの順に切り替えます。右下は柱と鉢の接地部の拡大です。" />
+  <div class="actions">
+    <a href={sitePath("assets/sponza-ao/cortao.webp")}>CORTAOの原寸画像（1920 × 1080）</a>
+    <a href="https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao">計測データと画像の公開記録（GitHub）</a>
+  </div>
+  <section class="content-block"><h2>描画と検証の範囲</h2><dl class="lab-spec"><div><dt>担当と使用技術</dt><dd>C++、HLSL、Direct3D 12によるゲームエンジンの描画基盤と、AOの比較検証。</dd></div><div><dt>パスの構成</dt><dd>CORTAOでは深度・法線を準備し、遮蔽の計算結果にフィルターを適用します。各パスのGPUタイムスタンプを記録しました。</dd></div><div><dt>技術的な課題</dt><dd>柱際の接地感を比較するには、露出やカメラ位置を揃える必要があります。画像の読戻しと性能計測を別の実行に分けました。</dd></div></dl></section>
+  <section class="content-block"><h2>研究・測定記録</h2><EntryList entries={entries} /></section>
+  </div>
+</Layout>

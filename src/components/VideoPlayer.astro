@@ -1,0 +1,9 @@
+---
+import { sitePath } from "../lib/site";
+interface Props { file: string; poster?: string; caption: string; captions?: string; width: number; height: number }
+const { file, poster, caption, captions, width, height } = Astro.props;
+---
+<figure class="media"><video controls preload="none" playsinline width={width} height={height} aria-label={caption} poster={poster && sitePath(poster)} src={sitePath(file)}>
+  {captions && <track kind="captions" srclang="ja" label="日本語" src={sitePath(captions)} />}
+  <a href={sitePath(file)}>動画を開く</a></video><figcaption>{caption}</figcaption></figure>
+<style>video{width:100%;height:auto;display:block;background:var(--night)}</style>

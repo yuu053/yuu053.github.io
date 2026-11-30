@@ -1,0 +1,85 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { sitePath } from "../lib/site";
+---
+<Layout title="サイト内検索" description="プロジェクトと技術記事の本文をキーワードで検索します。" searchable={false}>
+  <div class="shell page search-page"><header class="page-head"><p class="kicker ruled">Site search</p><h1>サイト内検索</h1><p>研究記事、制作物、配布ページの本文を検索できます。</p></header>
+    <form role="search" id="site-search" data-index={sitePath("pagefind/pagefind.js")} data-base={sitePath()}><label for="query">キーワード</label><div><input type="search" name="q" id="query" placeholder="例：環境遮蔽、ModelQA" /><button class="button primary" type="submit">検索</button></div></form>
+    <p role="status" id="search-status"></p><ul id="results" class="results" role="list"></ul>
+    <button type="button" class="button secondary" id="more-results" hidden>続きを表示</button>
+    <noscript><p>全文検索にはJavaScriptが必要です。</p></noscript><p><a href={sitePath("articles/")}>技術記事の一覧から探す</a></p>
+  </div>
+</Layout>
+<script>
+  interface Result { data(): Promise<{ url: string; meta: {title?: string}; excerpt: string }> }
+  interface Index { options(options: {baseUrl: string}): Promise<void>; search(term: string): Promise<{results: Result[]}> }
+  const form = document.querySelector<HTMLFormElement>("#site-search")!;
+  const field = document.querySelector<HTMLInputElement>("#query")!;
+  const status = document.querySelector<HTMLElement>("#search-status")!;
+  const results = document.querySelector<HTMLUListElement>("#results")!;
+  const more = document.querySelector<HTMLButtonElement>("#more-results")!;
+  let index: Index | undefined;
+  let sequence = 0;
+  let matches: Result[] = [];
+  let shown = 0;
+  async function showNext(current: number) {
+    more.disabled = true;
+    const pages = await Promise.all(matches.slice(shown, shown + 20).map(result => result.data()));
+    if (current !== sequence) return;
+    for (const page of pages) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = page.url;
+      link.textContent = page.meta.title ?? page.url;
+      const description = document.createElement("p");
+      description.textContent = new DOMParser().parseFromString(page.excerpt, "text/html").body.textContent;
+      item.append(link, description);
+      results.append(item);
+    }
+    shown += pages.length;
+    status.textContent = matches.length ? `${matches.length} 件中 ${shown} 件を表示` : "該当するページがありません。別のキーワードをお試しください。";
+    more.hidden = shown >= matches.length;
+    more.disabled = false;
+  }
+  async function search() {
+    const current = ++sequence;
+    const query = field.value.trim();
+    const url = new URL(location.href);
+    if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+    history.replaceState(null, "", url);
+    results.replaceChildren();
+    more.hidden = true;
+    matches = [];
+    shown = 0;
+    if (!query) { status.textContent = "検索する言葉を入力してください。"; return; }
+    status.textContent = "検索中…";
+    try {
+      if (!index) {
+        const module: Index = await import(/* @vite-ignore */ form.dataset.index!);
+        await module.options({ baseUrl: form.dataset.base! });
+        index = module;
+      }
+      const response = await index.search(query);
+      if (current !== sequence) return;
+      matches = response.results;
+      await showNext(current);
+    } catch {
+      if (current === sequence) status.textContent = "検索索引を読み込めませんでした。もう一度検索するか、記事一覧をご利用ください。";
+    }
+  }
+  field.value = new URLSearchParams(location.search).get("q") ?? "";
+  form.addEventListener("submit", event => { event.preventDefault(); void search(); });
+  more.addEventListener("click", async () => {
+    const current = sequence;
+    try {
+      await showNext(current);
+    } catch {
+      if (current === sequence) {
+        more.disabled = false;
+        status.textContent = "続きを読み込めませんでした。もう一度お試しください。";
+      }
+    }
+  });
+  if (field.value) void search();
+</script>
+<style>.search-page{max-width:54rem}form label{font-weight:650}form>div{display:flex;gap:.65rem;margin-top:.35rem}input{border:1px solid #84917f;background:var(--white);padding:.65rem .85rem;min-width:0;flex:1}#search-status{margin-block:1rem;color:var(--secondary)}.results{list-style:none;padding:0;margin-bottom:1.5rem}.results :global(li){border-block-start:1px solid var(--rule);padding-block:1rem}.results :global(a){font-weight:650}.results :global(p){color:var(--secondary);margin-top:.35rem}</style>

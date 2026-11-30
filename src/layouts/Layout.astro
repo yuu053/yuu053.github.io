@@ -1,0 +1,58 @@
+---
+import { navigation, sitePath } from "../lib/site";
+import { profile } from "../data.mjs";
+import Icon from "../components/Icon.astro";
+
+interface Props {
+  title: string; description: string; active?: string;
+  image?: { file: string; alt: string }; article?: boolean; searchable?: boolean;
+}
+const { title, description, active, article = false, searchable = true,
+  image = { file: "sponza-ao/viewport-1280.webp", alt: "SyfEngineで描画したSponzaの回廊" } } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const pageTitle = `${title} | yuu053 Graphics Lab`;
+const navLinks = navigation.map(item => ({ ...item, href: sitePath(item.path) }));
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title><meta name="description" content={description} />
+    <meta name="theme-color" content="#151918" /><link rel="icon" href={sitePath("mark.svg")} type="image/svg+xml" />
+    <link rel="stylesheet" href={sitePath("assets/site.css")} />
+    <link rel="canonical" href={canonical} /><link rel="sitemap" href={sitePath("sitemap.xml")} />
+    <meta property="og:type" content={article ? "article" : "website"} /><meta property="og:locale" content="ja_JP" />
+    <meta property="og:site_name" content="yuu053 Graphics Lab" /><meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} /><meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL(sitePath("assets/" + image.file), Astro.site)} /><meta property="og:image:alt" content={image.alt} />
+    <meta name="twitter:card" content="summary_large_image" /><slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">本文へ移動</a>
+    <header class="topbar">
+      <div class="shell header-inner">
+        <a class="brand" href={sitePath()} aria-label="yuu053 Graphics Lab ホーム">
+          <img src={sitePath("mark.svg")} width="34" height="34" alt="" /><span>yuu053<span class="brand-sub"> / Graphics Lab</span></span>
+        </a>
+        <nav class="wide-nav" aria-label="メインナビゲーション">
+          {navLinks.map(item => <a href={item.href} aria-current={active === item.label ? (Astro.url.pathname === item.href ? "page" : "location") : undefined}>{item.label}</a>)}
+        </nav>
+        <div class="header-tools">
+          <a class="search-link" href={sitePath("search/")} aria-label="サイト内検索"><Icon name="search" /></a>
+          <a class="github-link" href={profile.github}><Icon name="github" size={17} />GitHub</a>
+          <details class="compact-nav">
+            <summary><Icon name="menu" /><span class="sr-only">メニュー</span></summary>
+            <nav aria-label="モバイルナビゲーション">{navLinks.map(item => <a href={item.href} aria-current={active === item.label ? (Astro.url.pathname === item.href ? "page" : "location") : undefined}>{item.label}</a>)}</nav>
+          </details>
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1" data-pagefind-body={searchable ? "" : undefined} data-pagefind-ignore={!searchable ? "all" : undefined}>
+      <slot />
+    </main>
+    <footer class="foot"><div class="shell footer-inner">
+      <a class="brand" href={sitePath()}><img src={sitePath("mark.svg")} width="26" height="26" alt="" />yuu053 / Graphics Lab</a>
+      <div><a href={sitePath("about/")}>About</a><a href={profile.github}>GitHub</a><a href={sitePath("search/")}>サイト内検索</a></div>
+    </div></footer>
+  </body>
+</html>

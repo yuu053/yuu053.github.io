@@ -1,0 +1,30 @@
+---
+import Layout from "../../../layouts/Layout.astro";
+import ProductImage from "../../../components/ProductImage.astro";
+import { products } from "../../../data.mjs";
+import { sitePath } from "../../../lib/site";
+export function getStaticPaths() {
+  return products.map(product => ({ params: { slug: product.slug }, props: { product } }));
+}
+const { product } = Astro.props;
+const dev = product.development;
+const download = sitePath(`projects/${product.slug}/download/`);
+---
+<Layout title={product.name} description={product.description} image={product.image} active="Projects">
+  <div class="shell page">
+    <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span>{product.name}</nav>
+    <header class="product-lead"><div class="page-head"><p class="kicker ruled">{product.category}</p><h1>{product.name}</h1><p>{product.description}</p>
+      <div class="actions">{product.downloads && <a class="button primary" href={download}>ダウンロード</a>}{product.repository && <a class="action-text" href={`https://github.com/${product.repository}`}>GitHub</a>}</div></div>
+      {product.image && <ProductImage image={product.image} priority />}</header>
+    <section class="content-block"><h2>主な機能</h2><dl class="lab-spec">{product.features.map(feature => <div><dt>{feature.name}</dt><dd>{feature.description}</dd></div>)}</dl></section>
+    {dev && <section class="content-block prose" id="development"><h2>{product.name}の開発内容</h2>
+      <h3>担当範囲と制作履歴</h3><p>{dev.scope} {dev.history}</p><p>{dev.dependencies}</p>
+      <h3>設計上の工夫</h3><dl class="lab-spec">{dev.decisions.map(decision => <div><dt>{decision.name}</dt><dd>{decision.description}</dd></div>)}</dl>
+      <h3>検証方法と結果</h3><p>{dev.verification}</p>
+      <h3>検査からレポート出力まで</h3><ol>{dev.workflow.map(step => <li>{step}</li>)}</ol>
+      <p><a href={dev.guide}>{product.name}の操作ガイド</a></p>{dev.workflowImage && <ProductImage image={dev.workflowImage} />}
+    </section>}
+    <section class="content-block"><h2>利用環境と配布</h2><dl class="lab-spec"><div><dt>対応環境</dt><dd>{product.platform} · {product.requirements}</dd></div><div><dt>使用技術</dt><dd>{product.technologies.join(" / ")}</dd></div>{product.downloads && <div><dt>リリース</dt><dd><a href={download}>最新版・過去バージョン</a>　<a href={download + "#release-notes"}>変更履歴</a></dd></div>}</dl></section>
+  </div>
+</Layout>
+<style>.product-lead{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:2rem}.product-lead .page-head{margin:0}.prose.content-block>h2:first-child{border:0;margin:0;padding:0}.prose{max-width:64rem}@media(max-width:48rem){.product-lead{grid-template-columns:1fr}}</style>

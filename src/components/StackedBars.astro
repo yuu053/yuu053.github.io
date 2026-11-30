@@ -1,0 +1,19 @@
+---
+import { sitePath } from "../lib/site";
+interface Props {
+  title: string; unit: string; max: number; series: string[];
+  rows: {label: string; values: number[]}[]; conditions: string; source: string;
+}
+const { title, unit, max, series, rows, conditions, source } = Astro.props;
+const colors = ["#3c5c51","#7a935c","#d4dca1","#b17a53"];
+if (series.length > colors.length || max <= 0 || rows.some(row => row.values.length !== series.length || row.values.some(value => !Number.isFinite(value) || value < 0) || row.values.reduce((a,b) => a+b,0) > max)) {
+  throw new Error(`積み上げグラフの系列と軸を確認してください: ${title}`);
+}
+---
+<figure class="stack"><figcaption><strong>{title}</strong></figcaption>
+  <ul role="list" class="legend">{series.map((name,i) => <li><i style={`background:${colors[i]}`}></i>{name}</li>)}</ul>
+  {rows.map(row => <div class="stack-row"><b>{row.label}</b><div class="track" aria-hidden="true">{row.values.map((value,i) => <i style={`width:${100*value/max}%;background:${colors[i]}`}></i>)}</div>
+  <small>{series.map((name,i) => `${name} ${row.values[i].toFixed(3)}`).join(" / ")} {unit}</small></div>)}
+  <div class="scale">軸　0 ～ {max} {unit}</div><p class="figure-note">{conditions} · <a href={sitePath(source)}>元データ CSV</a></p>
+</figure>
+<style>.stack{padding:1rem;background:var(--white);border:1px solid var(--rule)}.legend{display:flex;flex-wrap:wrap;gap:.85rem;list-style:none;padding:0;font-size:.82rem;margin:.45rem 0}.legend i{display:inline-block;width:.75rem;height:.75rem;margin-right:.3rem;border:1px solid #626f60}.stack-row{display:grid;grid-template-columns:4.1rem 1fr;align-items:center;gap:.1rem .8rem;margin:.7rem 0}.stack-row b,.scale{font:.85rem var(--mono)}.stack-row small{grid-column:2;color:var(--secondary);line-height:1.55}.track{display:flex;height:.85rem;background:var(--tint)}.scale{text-align:right;margin:.5rem 0}</style>

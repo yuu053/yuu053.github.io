@@ -1,0 +1,15 @@
+---
+import { dateLabel, entryPath, type Entry } from "../lib/site";
+interface Props { entries: Entry[] }
+const { entries } = Astro.props;
+---
+<ul class="entry-list" role="list">
+  {entries.map(entry => <li data-entry
+    data-categories={JSON.stringify([entry.data.category, ...entry.data.alsoIn])}
+    data-tags={JSON.stringify(entry.data.tags)}
+    data-keywords={[entry.data.title, entry.data.summary, ...entry.data.tags, ...entry.data.technologies].join(" ")}>
+    <div class="entry-meta"><span>{entry.data.category}</span><time datetime={entry.data.published.toISOString().slice(0, 10)}>{dateLabel(entry.data.published)}</time></div>
+    <div><h3><a href={entryPath(entry)}>{entry.data.title}</a></h3><p>{entry.data.summary}</p></div>
+    <span class="entry-status">{entry.data.status}</span>
+  </li>)}
+</ul>

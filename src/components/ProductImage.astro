@@ -1,0 +1,8 @@
+---
+import { sitePath } from "../lib/site";
+interface Picture { file: string; width: number; height: number; alt: string; caption: string; preview?: { file: string; width: number; height: number } }
+interface Props { image: Picture; priority?: boolean }
+const { image, priority = false } = Astro.props;
+const display = image.preview ?? image;
+---
+<figure class="media"><img src={sitePath("assets/" + display.file)} width={display.width} height={display.height} alt={image.alt} loading={priority ? "eager" : "lazy"} /><figcaption>{image.caption}　<a href={sitePath("assets/" + image.file)}>画像を拡大</a></figcaption></figure>

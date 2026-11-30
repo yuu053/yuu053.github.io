@@ -1,0 +1,57 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "../layouts/Layout.astro";
+import { dateLabel, entryPath, sitePath } from "../lib/site";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("entries");
+  return entries.map(entry => {
+    const path = entry.data.permalink?.replace(/\/$/, "") ?? `articles/${entry.id}`;
+    const related = entry.data.related.map(ref => {
+      const target = entries.find(candidate => candidate.id === ref.id);
+      if (!target) throw new Error(`関連記事が見つかりません: ${entry.id} / ${ref.id}`);
+      return target;
+    });
+    return { params: { article: path }, props: { entry, related } };
+  });
+}
+const { entry, related } = Astro.props;
+const { data } = entry;
+const { Content, headings } = await render(entry);
+const sections = headings.filter(heading => heading.depth === 2);
+---
+<Layout title={data.title} description={data.summary} active={data.category} article image={data.thumbnail}>
+  <article class="shell page reader">
+    <header class="article-header">
+      <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("articles/")}>記事一覧</a>{data.category !== "Articles" && <><span>/</span><a href={sitePath(data.category.toLowerCase() + "/")}>{data.category}</a></>}</nav>
+      <h1>{data.title}</h1><p class="lead">{data.summary}</p>
+      <div class="byline"><strong>yuu053</strong><span>{data.status}</span><time datetime={data.published.toISOString().slice(0,10)}>公開 {dateLabel(data.published)}</time>
+      {data.updated && <time datetime={data.updated.toISOString().slice(0,10)}>更新 {dateLabel(data.updated)}</time>}</div>
+      <ul class="tags" role="list">{data.tags.map(tag => <li><a href={sitePath("articles/") + "?tag=" + encodeURIComponent(tag)}>{tag}</a></li>)}</ul>
+    </header>
+    <div class="article-grid">
+      {sections.length > 0 && <aside class="toc" data-pagefind-ignore>
+        <nav aria-label="記事の目次">
+          <h2>この記事の目次</h2>
+          <ol>{sections.map(section => <li><a href={"#" + section.slug}>{section.text}</a></li>)}</ol>
+        </nav>
+      </aside>}
+      <div class="prose"><Content />
+        {data.technologies.length > 0 && <p class="technology">使用技術　{data.technologies.join(" / ")}</p>}
+        {(data.references.length > 0 || data.github) && <section class="ending" id="references"><h2>参考資料</h2><ul>
+          {data.references.map(ref => <li><a href={ref.url}>{ref.title}</a></li>)}{data.github && <li><a href={data.github}>GitHubリポジトリ</a></li>}</ul></section>}
+        {related.length > 0 && <section class="ending" id="related"><h2>関連記事</h2><ul>{related.map(item => <li><a href={entryPath(item)}>{item.data.title}</a></li>)}</ul></section>}
+      </div>
+    </div>
+  </article>
+</Layout>
+<style>
+.reader{max-width:74rem}.article-header{padding-bottom:1.65rem;border-bottom:1px solid var(--rule)}
+.article-header h1{margin:.65rem 0 .8rem;max-width:26em;font-size:clamp(1.95rem,3.6vw,3.6rem);letter-spacing:-.045em}
+.article-header .lead{max-width:48rem}.byline{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin:1rem 0 .7rem;font-size:.86rem;color:var(--secondary)}
+.byline strong{color:var(--ink)}.tags a{color:inherit}.article-grid{display:grid;grid-template-columns:minmax(0,47rem) minmax(12rem,1fr);gap:clamp(2rem,5vw,5.6rem);align-items:start;padding-top:2rem}
+.article-grid>.prose{grid-column:1;grid-row:1}.prose>:global(h2:first-child){margin-top:0;border-top:0;padding-top:0}
+.toc{grid-column:2;grid-row:1;border-left:1px solid var(--rule);padding-left:1.15rem;position:sticky;top:1.8rem}.toc h2{font-size:1rem;margin:0 0 .6rem}.toc ol{padding-left:1.28rem;color:var(--secondary)}.toc li{margin:.35rem 0;font-size:.89rem}.toc a{color:var(--secondary)}
+.ending{border-top:1px solid var(--rule);padding-top:1.2rem;margin-top:2rem}.ending h2{font-size:1.25rem}.ending ul{padding-left:1.35rem;margin-top:.6rem}.technology{font-size:.9rem;color:var(--secondary)}
+@media(max-width:52.5rem){.article-grid{grid-template-columns:minmax(0,1fr);gap:1.2rem}.article-grid>.prose,.toc{grid-column:1;grid-row:auto}.toc{position:static}.toc ol{display:flex;gap:.25rem 1.55rem;flex-wrap:wrap}}
+</style>

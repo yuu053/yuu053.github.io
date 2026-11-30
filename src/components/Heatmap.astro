@@ -1,0 +1,9 @@
+---
+import { sitePath } from "../lib/site";
+interface Props { title:string; columns:string[]; rows:{label:string; values:number[]}[]; min:number; max:number; unit:string; source:string; conditions:string }
+const { title, columns, rows, min, max, unit, source, conditions } = Astro.props;
+if (max <= min || rows.some(row => row.values.length !== columns.length || row.values.some(value => !Number.isFinite(value) || value < min || value > max))) throw new Error(`ヒートマップの範囲を確認してください: ${title}`);
+---
+<figure><div class="data-table" role="region" aria-label={title} tabindex="0"><table><caption>{title}（{unit}）</caption><thead><tr><th scope="col">方式</th>{columns.map(col => <th scope="col">{col}</th>)}</tr></thead>
+<tbody>{rows.map(row => <tr><th scope="row">{row.label}</th>{row.values.map(value => <td style={`background: hsl(90 32% ${97-(value-min)/(max-min)*28}%)`}>{value.toFixed(3)}</td>)}</tr>)}</tbody></table></div>
+<figcaption class="figure-note">薄色 {min} ～ 濃色 {max} {unit}。{conditions} · <a href={sitePath(source)}>元データ CSV</a></figcaption></figure>

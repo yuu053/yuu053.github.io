@@ -1,0 +1,39 @@
+---
+title: ModelQAでプレビューと元データの検査を分けた理由
+summary: 巨大なFBXを扱うとき、形状を先に確認できる表示経路と、診断結果の根拠を保つ検査経路をどう分けたかを解説します。
+category: Articles
+published: 2026-11-30
+status: 設計記録
+tags: [ModelQA, 3Dアセット, 設計]
+technologies: [C++20, DirectX 12, FBX, glTF]
+thumbnail: { file: modelqa-preview.jpg, alt: ModelQAのモデルプレビューとアニメーション編集画面 }
+related: [gpu-timestamps]
+github: https://github.com/yuu053/ModelQA
+references:
+  - { title: ModelQAの操作ガイド, url: 'https://github.com/yuu053/ModelQA/blob/04371c1bbe430182fd9ed1ed8d4ec682eac6af2c/README.html' }
+---
+
+import ArchitectureDiagram from "../../components/ArchitectureDiagram.astro";
+import { sitePath } from "../../lib/site";
+
+## 表示と検査で必要な入力が違う
+
+大きなFBXの向きや全体形状は、縮約した表示用の形状でも確認できます。一方、品質検査で見るメッシュや法線、UVの診断には元のデータが必要です。ModelQAでは、この目的の違いに合わせて処理を分けました。
+
+<ArchitectureDiagram title="モデル読み込み後のデータフロー"
+ stages={[
+  {label:"入力",nodes:[{id:"model",name:"元のモデル",detail:"FBX・glTF・GLB"}]},
+  {label:"処理",nodes:[{id:"preview",name:"プレビュー",detail:"巨大なFBXは表示用形状を縮約",from:["model"]},{id:"worker",name:"検査Worker",detail:"元データを隔離して検査",from:["model"]}]},
+  {label:"利用先",nodes:[{id:"viewport",name:"ビューポート",detail:"形状・向き・材質を確認",from:["preview"]},{id:"issues",name:"Issue QA",detail:"重要度と対象箇所を記録",from:["worker"]}]}
+ ]}
+ description="上段が表示用形状からビューポートへの経路、下段が元データから品質診断への経路です。" />
+
+## 計算量の上限を結果として伝える
+
+検査Workerが上限に達した項目には「未完了」と表示します。どの部分を調べられたかを残すことで、レポートを受け取った人が追加検証の必要性を判断できます。
+
+## 確認できた範囲
+
+開発中のUI検証では、プレビュー表示、操作領域の配置、直前のモデル表示の保持を記録しました。検証全体は未合格で、公開版2.2.0についてGPU適格性や処理速度の結論は出ていません。
+
+<p><a href={sitePath("projects/modelqa/#development")}>担当範囲と検査画面</a>、<a href={sitePath("projects/modelqa/download/")}>配布版と変更履歴</a>を製品ページで確認できます。</p>

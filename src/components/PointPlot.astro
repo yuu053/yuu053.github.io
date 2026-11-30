@@ -1,0 +1,32 @@
+---
+import { sitePath } from "../lib/site";
+interface Axis { label: string; min: number; max: number; ticks: number[] }
+interface Props {
+  kind: "line" | "scatter" | "histogram"; title: string; x: Axis; y: Axis;
+  points: {x: number; y: number}[]; binWidth?: number; conditions: string; source: string;
+}
+const { kind, title, x, y, points, binWidth, conditions, source } = Astro.props;
+if (x.max <= x.min || y.max <= y.min || (kind === "histogram" && (!(binWidth && binWidth > 0) || y.min !== 0))) {
+  throw new Error(`グラフの軸または階級幅が不正です: ${title}`);
+}
+if (points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < x.min || p.x > x.max || p.y < y.min || p.y > y.max)) {
+  throw new Error(`計測値がグラフの軸範囲外です: ${title}`);
+}
+const left = 68, right = 566, top = 18, bottom = 166;
+const px = (value: number) => left + (value - x.min) / (x.max - x.min) * (right - left);
+const py = (value: number) => bottom - (value - y.min) / (y.max - y.min) * (bottom - top);
+---
+<figure class="plot"><figcaption><strong>{title}</strong></figcaption>
+  <svg viewBox="0 0 590 221" role="img" aria-label={title + "。横軸 " + x.label + "、縦軸 " + y.label}>
+    {y.ticks.map(tick => <g><line x1={left} x2={right} y1={py(tick)} y2={py(tick)} /><text x={left-7} y={py(tick)+4} text-anchor="end">{tick}</text></g>)}
+    {x.ticks.map(tick => <g><line x1={px(tick)} x2={px(tick)} y1={bottom} y2={bottom+4} /><text x={px(tick)} y={bottom+19} text-anchor="middle">{tick}</text></g>)}
+    <path d={`M ${left} ${top} V ${bottom} H ${right}`} stroke="currentColor" fill="none" />
+    {kind === "line" && <polyline points={points.map(p => px(p.x) + "," + py(p.y)).join(" ")} fill="none" stroke="var(--green)" stroke-width="2.4" />}
+    {kind === "scatter" && points.map(p => <circle cx={px(p.x)} cy={py(p.y)} r="3.5" fill="var(--green)" opacity=".75" />)}
+    {kind === "histogram" && points.map(p => <rect x={px(p.x)} y={py(p.y)} width={Math.max(0, px(p.x+binWidth!) - px(p.x)-1)} height={bottom-py(p.y)} fill="var(--green)" />)}
+    <text x={(left+right)/2} y="211" text-anchor="middle">{x.label}</text>
+    <text transform="translate(16 92) rotate(-90)" text-anchor="middle">{y.label}</text>
+  </svg>
+  <p class="figure-note">{conditions} · <a href={sitePath(source)}>元データ CSV</a></p>
+</figure>
+<style>.plot{padding:1rem;background:var(--white);border:1px solid var(--rule)}svg{display:block;width:100%;height:auto;margin-block:.65rem}text{font:13px var(--sans);fill:var(--secondary)}line{stroke:var(--rule)}@media(max-width:32rem){.plot{padding:.6rem}text{font-size:17px}}</style>

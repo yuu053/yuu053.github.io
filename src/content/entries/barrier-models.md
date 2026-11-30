@@ -1,0 +1,33 @@
+---
+title: Enhanced BarriersとLegacy Barriersをどう選ぶか
+summary: 描画先のテクスチャを後続パスから読む場面を例に、同期の表現力、導入コスト、対応機種の確認方法を比較します。
+category: Comparison
+published: 2026-11-30
+status: 技術解説
+tags: [同期, リソース管理, Direct3D 12]
+technologies: [Direct3D 12, Enhanced Barriers]
+related: [gpu-timestamps]
+references:
+  - { title: Enhanced Barriers ／Microsoft DirectX-Specs, url: 'https://microsoft.github.io/DirectX-Specs/d3d/D3D12EnhancedBarriers.html' }
+  - { title: Using Resource Barriers to Synchronize Resource States ／Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3d12/using-resource-barriers-to-synchronize-resource-states-in-direct3d-12' }
+---
+
+## 書き込んだ色を次のパスで読む
+
+描画先に使ったテクスチャをポストプロセスでサンプルするには、前の書き込みが後続の読み取りから正しく見える必要があります。Direct3D 12の2種類のバリアは、この依存関係を異なる粒度で記述します。以下は公式仕様に基づく比較です。
+
+## 設計上のトレードオフ
+
+| 観点 | Legacy Barriers | Enhanced Barriers |
+| --- | --- | --- |
+| 表現 | Transition Barrierに変更前後のリソース状態を渡す | 同期する処理段階、アクセス、テクスチャのレイアウトを指定する |
+| 性能 | 状態の組み合わせから必要な同期が決まる | 対象を細かく指定できる。実際の時間差はパスとハードウェアで計測する必要がある |
+| 画質 | 正しい順序で同じ描画を実行したときの出力が基準 | 同じ出力を維持できるか比較画像と検証レイヤーで確認する |
+| 実装・保守 | 既存の状態追跡を利用できる | 各パスが何をいつ読み書きするかを明示し、レイアウトと一緒に追跡する |
+| 互換性 | 従来のD3D12状態モデルを使う構成に適用できる | `D3D12_FEATURE_D3D12_OPTIONS12` の `EnhancedBarriersSupported` を確認する |
+
+## 導入を判断する条件
+
+既に状態追跡が動くレンダラーでは、依存がはっきりした一組のパスから両方式の比較を始められます。RenderGraphが各パスの読み書きを保持している場合、その情報から同期範囲を導く設計が候補になります。
+
+検証では同じシーンとGPUを使い、出力画像、検証メッセージ、対象パスのGPU時間を記録します。この記事で示したのはAPI仕様と比較手順です。両方式の実測値は未取得です。

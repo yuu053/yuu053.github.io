@@ -1,0 +1,17 @@
+---
+import { products } from "../data.mjs";
+import { sitePath } from "../lib/site";
+const projects = [
+  { name: "SyfEngine", path: "projects/syfengine/", field: "Game engine", image: "sponza-ao/viewport-640.webp",
+    description: "DirectX 12による描画基盤。Sponzaを使い、環境遮蔽の見た目とGPU負荷を検証しています。" },
+  ...products.map(product => ({ name: product.name, path: `projects/${product.slug}/`, field: product.category,
+    image: product.image?.preview?.file ?? product.image?.file, description: product.description })),
+];
+---
+<div class="projects-grid">{projects.map(project => <article class="project-tile">
+  <a class="project-cover" tabindex="-1" aria-hidden="true" href={sitePath(project.path)}>
+    {project.image && <img src={sitePath("assets/" + project.image)} alt="" width="640" height="360" loading="lazy" />}
+  </a>
+  <div class="project-caption"><div><p class="kicker">{project.field}</p><h3><a href={sitePath(project.path)}>{project.name}</a></h3></div></div>
+  <p>{project.description}</p>
+</article>)}</div>

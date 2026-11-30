@@ -1,0 +1,23 @@
+---
+import PointPlot from "./PointPlot.astro";
+import Heatmap from "./Heatmap.astro";
+import { firstCortaoFrames as selected, runs, methods, methodName } from "../lib/ao";
+
+const source = "assets/sponza-ao/frames.csv";
+const conditions = "Sponza · RX 7700 XT · 1920 × 1080 · CORTAOの1回目、76フレーム";
+const gpuAxis = { label: "シーンGPU時間 (ms)", min: 11, max: 12, ticks: [11, 11.25, 11.5, 11.75, 12] };
+const binWidth = .1;
+const bins = Array.from({length: 10}, (_,i) => ({ x: 11 + i*binWidth, y: 0 }));
+for (const frame of selected) bins[Math.min(bins.length-1, Math.floor((frame.scene - 11) / binWidth))].y++;
+const peak = Math.ceil(Math.max(...bins.map(bin => bin.y))/5)*5;
+const heat = methods.map(method => ({ label: methodName(method), values: runs.filter(row => row.method === method).map(row => row.scene) }));
+---
+<PointPlot title="計測順に見たシーンGPU時間" kind="line" x={{label:"CSVのフレーム番号",min:22,max:97,ticks:[22,37,52,67,82,97]}} y={gpuAxis}
+  points={selected.map(f => ({x:f.frame,y:f.scene}))} {conditions} {source} />
+<details><summary>分布とAO時間との関係を見る</summary>
+  <PointPlot title="0.1 ms刻みのフレーム数" kind="histogram" x={gpuAxis} y={{label:"フレーム数",min:0,max:peak,ticks:[0,peak/2,peak]}} points={bins} {binWidth} {conditions} {source} />
+  <PointPlot title="同一フレームのAO時間とシーンGPU時間" kind="scatter" x={{label:"AO合計 (ms)",min:1.13,max:1.15,ticks:[1.13,1.14,1.15]}} y={gpuAxis}
+    points={selected.map(f => ({x:f.ao,y:f.scene}))} {conditions} {source} />
+</details>
+<Heatmap title="方式と実行回ごとのシーンGPU時間" columns={["1回","2回","3回","4回","5回"]} rows={heat} min={10.5} max={11.7} unit="ms" source="assets/sponza-ao/runs.csv" conditions="RX 7700 XT · 1080p。各セルは76フレームの中央値。" />
+<style>details{border-block:1px solid var(--rule);padding:.7rem 0}details summary{font-weight:650;color:var(--green)}details :global(figure){margin-top:.7rem}</style>

@@ -1,0 +1,21 @@
+---
+import { sitePath } from "../lib/site";
+
+interface Props {
+  title: string; rows: { label: string; value: number }[]; unit: string;
+  max: number; step: number; digits?: number; source: string; conditions: string;
+}
+const { title, rows, unit, max, step, digits = 2, source, conditions } = Astro.props;
+if (!(max > 0 && step > 0) || rows.some(row => !Number.isFinite(row.value) || row.value < 0 || row.value > max)) {
+  throw new Error(`グラフの値と軸範囲を確認してください: ${title}`);
+}
+const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+---
+<figure class="bench">
+  <figcaption><span class="kicker">GPU benchmark</span><strong>{title}</strong></figcaption>
+  <div class="bar-rows">
+    {rows.map(row => <div class="bar-row"><span>{row.label}</span><span class="bar-track" aria-hidden="true"><i style={`width:${row.value / max * 100}%`}></i></span><b>{row.value.toFixed(digits)} <small>{unit}</small></b></div>)}
+    <div class="bar-row ticks" aria-hidden="true"><span></span><div>{ticks.map(tick => <span style={`left:${tick / max * 100}%`}>{Number(tick.toFixed(3))}</span>)}</div><span>{unit}</span></div>
+  </div>
+  <p class="figure-note">{conditions} · <a href={sitePath(source)}>出典 CSV</a></p>
+</figure>

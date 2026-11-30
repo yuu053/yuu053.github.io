@@ -1,22 +1,28 @@
-# yuu053 開発者ポートフォリオ
+# yuu053 Graphics Lab
 
-GitHub Pagesで公開する日本語のポートフォリオと製品サイトです。Node.js 22の標準機能でHTMLとリリース一覧を生成します。配信には静的なHTML、CSS、JavaScript、画像、JSONだけを使います。npmパッケージのインストールと外部バックエンドは不要です。
+ゲームエンジン、グラフィックス、開発者向けツールの日本語研究ノートです。Astro、strict TypeScript、Markdown / MDXからGitHub Pages用の静的サイトを生成します。技術記事から計測条件、原寸画像、CSV、関連する制作物をたどれます。
 
 ## ページ
 
 | パス | 内容 |
 | --- | --- |
-| `/` | 自己紹介、代表製品、技術スタック、GitHubプロフィール |
-| `/projects/` | 公開製品の一覧 |
+| `/` | レンダリング展示、実測グラフ、代表プロジェクト、最新記事 |
+| `/projects/` | SyfEngineとModelQAの一覧 |
+| `/projects/syfengine/`、`/projects/syfengine/ao/` | 描画基盤の概要、Sponzaの画像比較と実測記録 |
 | `/projects/modelqa/` | ModelQAの機能、対応環境、使用技術、配布への導線 |
 | `/projects/modelqa/download/` | バージョン選択、配布ファイル、公開日、変更履歴 |
-| `/about/` | 技術領域と制作方針 |
+| `/optimization/`、`/research/`、`/comparison/` | カテゴリ別の技術記事 |
+| `/articles/` | 全記事、キーワード・カテゴリ・タグでの絞り込み |
+| `/search/` | Pagefindによる日本語のサイト内全文検索 |
+| `/about/` | プロフィール、専門分野、制作方針、基準検証環境 |
 
 ## ローカルで開く
 
-Node.js 22を用意し、このREADMEがあるフォルダーで実行します。
+Node.js 22.12以降の対応環境で、次を実行します。ActionsはNode.js 22を使います。
 
 ```sh
+npm ci
+npm run check
 npm test
 npm run build
 npm run preview
@@ -24,13 +30,48 @@ npm run preview
 
 ブラウザで `http://127.0.0.1:4173/` を開きます。ビルドには公開REST APIへ接続できるネットワークが必要です。Windows PowerShellでnpmスクリプトが実行ポリシーの対象になる場合は `npm.cmd` を使えます。
 
-プロジェクトサイト形式をローカルで確認する場合は `npm run preview -- --base /portfolio/` を実行し、`http://127.0.0.1:4173/portfolio/` を開きます。すべての内部リンク、画像、スクリプトはページからの相対URLです。`SITE_URL` または `--site-url` を指定した場合は、canonical、Open Graphの絶対URL、sitemapにも公開先のパスを反映します。Actionsではこの値を `configure-pages` から受け取ります。
+執筆中は `npm run dev` で初回ビルド後にAstroのライブプレビューを開けます。記事の編集は即時反映され、全文検索の索引とリリース一覧は直近のビルド内容を使います。取得済みのリリースJSONを用いる場合は `node build.mjs --release-input <ファイル>` でも検証できます。
+
+プロジェクトサイト形式は `npm run build -- --site-url https://example.github.io/portfolio/` の後、`npm run preview -- --base /portfolio/` を実行し、`http://127.0.0.1:4173/portfolio/` で確認します。`SITE_URL` または `--site-url` のパスはナビ、画像、スクリプト、検索結果、canonical、OGP、sitemapに反映されます。Actionsでは `configure-pages` の公開URLを使います。
+
+## 記事を追加する
+
+`src/content/entries/` にMarkdownまたはMDXを追加します。ファイル名が記事IDになります。以下を `my-note.md` として追加すると、ビルド時に `/articles/my-note/`、記事一覧、カテゴリ、検索索引、サイトマップに反映されます。
+
+```yaml
+---
+title: 計測ノートの表題
+summary: 何を、どの条件で調べるか。
+category: Research
+tags: [GPU計測]
+published: 2026-11-30
+status: 検証中
+technologies: [Direct3D 12]
+---
+```
+
+- `category` は `Research`、`Optimization`、`Comparison`、`Articles` から選びます。別のカテゴリからも読める実験は `alsoIn: [Comparison]` のように指定します。本文のURLは一つです。
+- `status` は「実測」「設計記録」「技術解説」「検証中」「サンプル」から選びます。計算例や説明用データには図のそばにもその旨を書きます。
+- `updated`、`thumbnail: { file, alt }`、`related: [記事ID]`、`github`、`references: [{ title, url }]` を追加できます。画像名は `public/assets/` からの相対パスです。既存URLを引き継ぐ記事のみ `permalink` を指定します。内部リンクは `sitePath()` で公開先のベースパスを付けます。
+- 本文には目的・仮説、実装、検証手順、結果、考察と制約を記録します。CPU、GPU、RAM、ドライバ、API、Shader Model、コンパイラと設定、解像度、シーン、ウォームアップ、計測数、集計法、ソースの版を確認できた範囲で添えます。基準機と記事ごとの実測機は個別に管理します。
+
+### 図表とメディア
+
+| 用途 | 実装と掲載例 |
+| --- | --- |
+| 実測グラフ | `BenchmarkChart` はゼロ起点の棒、`PointPlot` は折れ線・散布図・ヒストグラム、`StackedBars` はパス内訳、`Heatmap` は値を併記した行列。入力例は `ao-pass-budget.mdx` と `AoDistributions.astro`。 |
+| 計測・比較 | `HardwareSpec` と `ComparisonTable`。表が中心の記事にはMarkdown表も使えます。 |
+| 画像・動画 | `ImageComparison` はキーボード対応の境界スライダー、原寸リンク、JS無効時の並列画像を提供します。`VideoPlayer` はネイティブ再生コントロールとWebVTT字幕に対応します。 |
+| 処理と依存関係 | `ArchitectureDiagram` は工程と入力元をつなぎます。`Timeline` は共通の時間軸上の区間を表示します。例はModelQAの設計記録とGPUタイムスタンプの記事。 |
+| 数式・コード | MDXのMathMLと、言語名付きコードフェンスをビルド時に処理するShikiを使用。例は `gpu-timestamps.mdx`。 |
+
+Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です。GPUはRadeon RX 7700 XT。各回の代表値はウォームアップ後の76フレームの中央値で、方式の代表値には5回の中央値の中央値を使います。RTX 4050 Laptopを用いる基準構成はAboutに記載しています。
 
 ## ModelQAの配布情報
 
 正本は [公開リポジトリの GitHub Releases](https://github.com/yuu053/ModelQA/releases) です。公開リポジトリの `main` には配布フォルダーがあります。バージョン別の配布を始めるには、ModelQAのリポジトリでReleaseを公開し、ビルド済みのZIPをReleaseに添付します。現行のパッケージスクリプトは `ModelQA-<バージョン>-Windows-x64.zip` を生成します。ZIPには `ModelQA.exe`、`ModelQA.pak`、`README.html` を含めます。
 
-ビルド時に公開REST APIから1ページ最大100件で全ページを取得し、下書きを除きます。GitHubが指定した最新の安定版を初期選択します。指定が取得できないときは公開日が最新の安定版、安定版がないときは最新のプレリリースを選びます。変更履歴は改行を保ったテキストで表示し、書式付きの原文へはGitHubの各Releaseページからアクセスできます。
+ビルド時に公開REST APIから1ページ最大100件で全ページを取得し、下書きを除きます。GitHubが指定した最新の安定版を初期選択します。指定が取得できないときは公開日が最新の安定版、安定版がないときは最新のプレリリースを選びます。変更履歴はテキストとして取り込み、「変更点」「使い方」などの見出しと箇条書きを整形して表示します。原文は各GitHub Releaseから開けます。
 
 配布リンクには、製品設定のファイル名規則に合うアップロード済みの添付物だけを採用します。GitHubが自動生成したソースアーカイブ、添付されたソースZIP、単体の `ModelQA.exe` はアプリ一式として案内しません。古いリリースに別の命名規則がある場合は、配布物を確認して `downloads.packages` にその規則と対応環境を追加します。
 
@@ -49,7 +90,7 @@ npm run preview
 
 ## 製品を追加する
 
-1. `src/data.mjs` の `products` に固有の `slug` と、確認できた概要、技術、対応環境、機能を登録します。GitHubリポジトリは `owner/repository` 形式です。製品画像があれば `src/assets/` に置き、`image` にファイル名、代替テキスト、キャプション、サイズを設定します。
+1. `src/data.mjs` の `products` に固有の `slug` と、確認できた概要、技術、対応環境、機能を登録します。GitHubリポジトリは `owner/repository` 形式です。製品画像があれば `public/assets/` に置き、`image` にファイル名、代替テキスト、キャプション、サイズを設定します。
 2. 配布がある場合は `downloads.packages` に対象ファイル名の正規表現（フラグは `g` や `y` を使わない）と対応環境を登録します。配布がない場合は `downloads` を省略します。リポジトリが未確定なら `repository: null` にできます。
 3. `npm run build` を実行するとHome、Projects、製品詳細、および設定されたダウンロードページが生成されます。
 
@@ -67,9 +108,18 @@ npm run preview
 
 ## ファイル構成
 
-- `build.mjs`、`src/pages.mjs` — HTML、スナップショット、sitemapを生成
+- `src/pages/`、`src/layouts/` — 静的ルート、ナビゲーション、メタ情報、記事レイアウト
+- `src/content.config.ts`、`src/content/entries/` — 型付きメタデータと記事本文
+- `src/components/`、`src/lib/ao.ts` — MDXで使う図表とCSV集計
+- `build.mjs` — Astroビルド、配布情報、sitemap、Pagefind索引の生成
 - `src/data.mjs` — プロフィールと製品データ
 - `src/releases.mjs` — GitHub APIの取得と配布物の選別
-- `src/assets/` — 共通スタイル、画像、バージョン選択とURL検証
+- `public/assets/` — CSSのデザイントークン、画像、計測データ、バージョン選択とURL検証
 - `scripts/preview.mjs`、`test/releases.test.mjs` — ローカルサーバーと回帰検証
 - `.github/workflows/pages.yml` — 定期取得・ビルド・Pagesへのデプロイ
+
+## ビルド依存とライセンス
+
+直接依存は `package.json` で固定し、推移依存のバージョン、取得先、ハッシュ、ライセンスは `package-lock.json` で管理します。Astro 6.4.8、@astrojs/mdx 5.0.6、@astrojs/check 0.9.12、Pagefind 1.6.0、Astroが使用するShikiはMIT、TypeScript 5.9.3はApache-2.0です。モデルと環境マップの作者・配布元はSponzaの記事末尾に記載しています。
+
+Pagefind 1.6.0のNode型定義は `includeCharacters` を文字列配列としていますが、同梱の索引バイナリは文字列を受け取ります。`build.mjs` は `"+"` を渡し、`C++` を検索語として保持します。

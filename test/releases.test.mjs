@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 import { products } from "../src/data.mjs";
 import { createSnapshot, fetchReleaseSnapshot } from "../src/releases.mjs";
-import { renderPages } from "../src/pages.mjs";
 
 const product = products.find((item) => item.slug === "modelqa");
 const repo = `https://github.com/${product.repository}/releases`;
@@ -86,13 +90,32 @@ test("正常な空一覧とAPI障害を区別する", async () => {
   await assert.rejects(fetchReleaseSnapshot(product, async () => Response.json({})), /配列/);
 });
 
-test("公開パスの深さに依存せず、canonicalには設定されたパスを含める", () => {
+test("Astroの生成物はルートとプロジェクト公開先の両方で配布・記事・検索へ到達できる", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "graphics-lab-test-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const input = join(folder, "release-input.json");
+  await writeFile(input, JSON.stringify({
+    [product.repository]: { updatedAt: "2026-11-14T09:00:00Z", releases: [release("v1.0.0")] },
+  }));
   for (const base of ["https://example.github.io/", "https://example.github.io/portfolio/"]) {
-    const pages = renderPages(new URL(base));
-    const download = pages.find(({ route }) => route === "projects/modelqa/download/");
-    assert.ok(download.html.includes(`rel="canonical" href="${base}${download.route}"`));
-    assert.ok(download.html.includes('src="../../../assets/downloads.mjs"'));
-    assert.ok(download.html.includes('href="../../../"'));
-    assert.ok(download.html.includes('href="../"'));
+    const out = join(folder, "site");
+    await promisify(execFile)(process.execPath, [
+      "build.mjs", "--output", out, "--release-input", input, "--site-url", base,
+    ], { env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" } });
+    const path = new URL(base).pathname;
+    const route = "projects/modelqa/download/";
+    const download = await readFile(join(out, route, "index.html"), "utf8");
+    assert.ok(download.includes(`rel="canonical" href="${base}${route}"`));
+    assert.ok(download.includes(`src="${path}assets/downloads.mjs"`));
+    assert.ok(download.includes(`href="${path}"`));
+    assert.ok(download.includes(`href="${path}projects/modelqa/"`));
+    assert.equal(JSON.parse(await readFile(join(out, route, "releases.json"))).latestTag, "v1.0.0");
+    const study = await readFile(join(out, "projects/syfengine/ao/index.html"), "utf8");
+    assert.ok(study.includes(`href="${path}assets/sponza-ao/frames.csv"`));
+    assert.ok(study.includes('id="setup"'));
+    const sitemap = await readFile(join(out, "sitemap.xml"), "utf8");
+    assert.ok(sitemap.includes(`<loc>${base}projects/syfengine/ao/</loc>`));
+    assert.ok(sitemap.includes(`<loc>${base}articles/gpu-timestamps/</loc>`));
+    await readFile(join(out, "pagefind/pagefind.js"));
   }
 });

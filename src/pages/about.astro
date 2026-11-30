@@ -1,0 +1,17 @@
+---
+import Layout from "../layouts/Layout.astro";
+import HardwareSpec from "../components/HardwareSpec.astro";
+import { profile } from "../data.mjs";
+import { sitePath } from "../lib/site";
+---
+<Layout title="About" description={profile.introduction} active="About" image={{file:"mesh.png",alt:"三角形メッシュのワイヤーフレーム"}}>
+  <div class="shell page"><header class="page-head"><p class="kicker ruled">About the developer</p><h1>{profile.handle}</h1><p>{profile.introduction}</p></header>
+    <ul class="tags" role="list">{profile.roles.map(role => <li>{role}</li>)}</ul>
+    <section class="content-block"><h2>専門分野</h2><dl class="lab-spec">{profile.fields.map(field => <div><dt>{field.name}</dt><dd>{field.description}</dd></div>)}</dl></section>
+    <section class="content-block"><h2>設計と開発経験</h2><p>SyfEngineでは描画条件を揃え、画像とGPU時間を同じ方式ごとに比較しています。ModelQAでは表示用の縮約形状と検査用の元データを分け、検証が上限に達した項目を「未完了」と表示します。</p>
+    <div class="actions"><a href={sitePath("projects/syfengine/ao/")}>SyfEngineの比較実験</a><a href={sitePath("projects/modelqa/#development")}>ModelQAでの担当と設計判断</a></div></section>
+    <section class="content-block"><h2>基準の検証環境</h2><p>今後の比較で基準にする構成です。各記事には、その実験に使用した機材と計測条件を記載しています。</p>
+    <HardwareSpec items={[["CPU","Intel Core i7-13620H"],["GPU","NVIDIA GeForce RTX 4050 Laptop GPU"],["RAM","16 GB"],["Graphics API","DirectX 12"]]} /></section>
+    <div class="actions"><a class="button primary" href={profile.github}>GitHubプロフィール</a></div>
+  </div>
+</Layout>

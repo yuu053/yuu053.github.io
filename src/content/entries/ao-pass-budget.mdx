@@ -1,0 +1,42 @@
+---
+title: AOのGPU時間をパスとフレームに分けて読む
+summary: GTAOとCORTAOの準備・本体・フィルターの時間を分解し、実行回ごとの中央値とフレーム単位の分布を読み比べます。
+category: Optimization
+published: 2026-11-30
+status: 実測
+tags: [SyfEngine, GPU計測, 環境遮蔽]
+technologies: [Direct3D 12, GPUタイムスタンプ]
+thumbnail: { file: sponza-ao/viewport-640.webp, alt: 計測対象のSponza回廊 }
+related: [sponza-ao, gpu-timestamps]
+---
+
+import StackedBars from "../../components/StackedBars.astro";
+import AoDistributions from "../../components/AoDistributions.astro";
+import ComparisonTable from "../../components/ComparisonTable.astro";
+import { runs, firstCortaoStats } from "../../lib/ao";
+import { sitePath } from "../../lib/site";
+
+## 準備パスを足しても合計が短くなる理由
+
+SyfEngineの同じSponza計測を、パスの構成から読み直しました。GTAOの本体とフィルターに対し、CORTAOには深度・法線の準備もあります。どの工程に差があるかを、同じ実行回の値で追います。
+
+<StackedBars title="1回目のAO処理の内訳" unit="ms" max={1.5} series={["準備","本体","フィルター"]}
+  rows={runs.filter(row => row.run === 1 && row.method !== "Off").map(row => ({label:row.method,values:[row.prepare,row.main,row.filter]}))}
+  conditions="RX 7700 XT · 1080p · 各区間は76フレームの中央値。棒の長さは区間中央値の和。" source="assets/sponza-ao/runs.csv" />
+
+1回目のCORTAOは約0.100 msを準備に使い、本体は約0.812 ms、フィルターは約0.226 msでした。GTAOのフィルターは約0.340 msです。追加された準備パスの時間を、本体とフィルターで短くなった時間が上回りました。フレームごとの合計を取ってから求めた中央値と、各区間の中央値の和には差が出ることがあります。
+
+## 代表値の周りにあるフレーム
+
+次の折れ線と分布はCORTAOの1回目だけを抽出しています。横軸のフレーム番号は元CSVの値です。シーン全体の時間にはAO以外の描画も含まれます。
+
+<AoDistributions />
+
+<ComparisonTable caption="CORTAO・1回目、76フレームのシーンGPU時間" columns={["統計量","時間 (ms)"]}
+ rows={firstCortaoStats} />
+
+## 判断できる範囲
+
+1回の中央値だけでは遅いフレームの頻度を読み取れません。まず同じ実行から平均、中央値、p95を求め、次に5回分の代表値を比較します。散布図は同一フレームの2区間を対応付けるもので、背景にある負荷変動の原因を特定するには別の計測が必要です。
+
+<p>描画設定と再現手順は<a href={sitePath("projects/syfengine/ao/#setup")}>元の比較実験</a>に記載しました。再集計には<a href={sitePath("assets/sponza-ao/frames.csv")}>全フレームのCSV</a>を使えます。</p>

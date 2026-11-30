@@ -1,0 +1,48 @@
+---
+title: GPUタイムスタンプをミリ秒に換算する
+summary: Direct3D 12のコマンドキューで得たtickを処理時間に直す式と、CPU・GPUのタイムラインを読むときの前提を整理します。
+category: Articles
+published: 2026-11-30
+status: 技術解説
+tags: [GPU計測, Direct3D 12, 同期]
+technologies: [C++, Direct3D 12]
+related: [ao-pass-budget]
+references:
+  - { title: Timing (Direct3D 12 Graphics) ／Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3d12/timing' }
+  - { title: ID3D12CommandQueue::GetTimestampFrequency ／Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12commandqueue-gettimestampfrequency' }
+---
+
+import Timeline from "../../components/Timeline.astro";
+import example from "../../../public/assets/timeline-example.json";
+
+## 同じキューの開始と終了を引く
+
+GPUのタイムスタンプはtick数です。同じキューで計測した終了値から開始値を引き、そのキューの周波数（tick/s）で割ると秒になります。周波数は `GetTimestampFrequency` の成功時の値を使います。
+
+<math display="block" aria-label="時間ミリ秒は、終了tickと開始tickの差を周波数で割って1000を掛けた値"><msub><mi>t</mi><mtext>ms</mtext></msub><mo>=</mo><mfrac><mrow><msub><mi>T</mi><mtext>end</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>start</mtext></msub></mrow><mi>f</mi></mfrac><mo>×</mo><mn>1000</mn></math>
+
+## 換算をコードにすると
+
+次は解決済みの同一キューのタイムスタンプを変換する説明用のC++です。周波数は正で、終了値が開始値以降という前提です。
+
+```cpp
+#include <cstdint>
+
+double ElapsedMilliseconds(std::uint64_t beginTick,
+                           std::uint64_t endTick,
+                           std::uint64_t frequencyHz)
+{
+    const auto elapsedTicks = endTick - beginTick;
+    return static_cast<double>(elapsedTicks) * 1000.0 / frequencyHz;
+}
+```
+
+計算例として、差が2,500 tick、周波数が1,000,000 tick/sなら2.5 msです。これは単位換算用の仮定値です。
+
+## CPUと複数キューの時間軸
+
+別々のキューやCPUのタイムスタンプを同じ横軸に並べるには、時刻系の対応が必要です。Direct3D 12では `GetClockCalibration` がキューのGPUカウンターとCPUのパフォーマンスカウンターの対応を取得します。
+
+<Timeline {...example} />
+
+図の例ではDirect Queueの描画とCompute Queueの計算が1.5 ms重なります。実機でこの関係を確認するときは、各区間の開始・終了時刻と校正情報を記録します。
