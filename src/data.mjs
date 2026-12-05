@@ -62,14 +62,10 @@ export const products = [
     ],
     downloads: {
       packages: [
+        { platform: "Windows x64", tag: "v2.6.0", name: /^ModelQA\.exe$/ },
         { platform: "Windows x64", name: /^ModelQA-[\w.+-]+-Windows-x64\.zip$/i },
       ],
-      repositoryBuild: {
-        title: "ModelQA 2.6.0（未署名の開発ビルド）",
-        description: "ModelQA.exeを任意のフォルダーに保存して起動します。使い方はアプリの「ヘルプ」から開けます。昼夜の背景と環境光は手続き型になりました。",
-        url: "https://github.com/yuu053/ModelQA/blob/33f27249285022b2b4972ede5f9bf39ad754eebe/ModelQA.exe",
-      },
-      instructions: "2.2.0のZIP版は展開後、ModelQA.exeとModelQA.pakを同じフォルダーに置いて起動します。操作ガイドは同梱のREADME.htmlで開けます。",
+      instructions: "2.6.0はModelQA.exeを保存して起動します。2.2.0のZIP版は展開後、ModelQA.exeとModelQA.pakを同じフォルダーに置いて起動します。操作ガイドは同梱のREADME.htmlで開けます。",
     },
   },
 ];

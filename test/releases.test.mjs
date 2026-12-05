@@ -68,6 +68,14 @@ test("正しいタグの配布ZIPだけを採用し、ソース、未アップ�
   assert.deepEqual(data.releases[0].files.map(({ name, platform }) => [name, platform]), [[name, "Windows x64"]]);
 });
 
+test("単体EXEは配布を確認した2.6.0のタグでだけ採用する", () => {
+  for (const tag of ["v2.6.0", "v2.2.0"]) {
+    const snapshot = createSnapshot(product, [release(tag, { assets: [asset(tag, "ModelQA.exe")] })]);
+    const names = snapshot.releases[0].files.map((file) => file.name);
+    assert.deepEqual(names, tag === "v2.6.0" ? ["ModelQA.exe"] : []);
+  }
+});
+
 test("100件を超える公開版と最新版の指定をAPIから取得する", async () => {
   const seen = [];
   const snapshot = await fetchReleaseSnapshot(product, async (url) => {

@@ -39,7 +39,7 @@ export function createSnapshot(product, rawReleases, latestTag, updatedAt = new 
     const files = [];
     for (const asset of assets) {
       if (typeof asset?.name !== "string" || asset.state !== "uploaded" || !Number.isSafeInteger(asset.size) || asset.size <= 0) continue;
-      const match = product.downloads.packages.find((rule) => rule.name.test(asset.name));
+      const match = product.downloads.packages.find((rule) => (!rule.tag || rule.tag === tag) && rule.name.test(asset.name));
       const url = match && releaseLink(asset.browser_download_url, product.repository, tag, asset.name);
       if (url) files.push({ name: asset.name, platform: match.platform, size: asset.size, url });
     }

@@ -37,6 +37,8 @@ function renderNotes(body) {
   const headings = new Map([
     ["変更点", "主な変更"],
     ["使い方", "このバージョンの起動手順"],
+    ["2.2.0 から更新する方へ", "2.2.0 から更新する方へ"],
+    ["検証結果", "検証結果"],
     ["ZIP の SHA-256", "ZIP の SHA-256"],
   ]);
   for (const source of (body.trim() || "このバージョンの変更履歴は登録されていません。").split(/\r?\n/)) {
