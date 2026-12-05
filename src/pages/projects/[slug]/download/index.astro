@@ -13,6 +13,8 @@ const repository = product.repository;
   <div class="shell page download-page">
     <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span><a href={sitePath(`projects/${product.slug}/`)}>{product.name}</a><span>/</span>ダウンロード</nav>
     <header class="page-head"><p class="kicker ruled">Releases</p><h1>{product.name} ダウンロード</h1><p>バージョンを選択して、公開日、変更履歴、配布ファイルを確認できます。</p></header>
+    {product.downloads.repositoryBuild && <section class="content-block" aria-labelledby="repository-build"><h2 id="repository-build">{product.downloads.repositoryBuild.title}</h2><p>{product.downloads.repositoryBuild.description}</p><p><a href={product.downloads.repositoryBuild.url}>配布リポジトリでModelQA.exeを開く</a></p></section>}
+    <h2>GitHub Releases の配布版</h2>
     <div class="version-panel" id="download-panel" data-repository={repository ?? ""}>
       <div><label for="version">バージョン</label>
         <select id="version" disabled><option>{repository ? "バージョンを読み込み中…" : "配布元未設定"}</option></select>

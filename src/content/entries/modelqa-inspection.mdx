@@ -3,6 +3,7 @@ title: ModelQAでプレビューと元データの検査を分けた理由
 summary: 大きなFBXでは表示用のメッシュを簡略化し、検査には元のモデルを渡します。全体の向きを先に確認でき、元データの法線やUVも調べられます。
 category: Articles
 published: 2026-11-30
+updated: 2026-12-05
 status: 設計記録
 tags: [ModelQA, 3Dアセット, 設計]
 technologies: [C++20, Direct3D 12, FBX, glTF]
@@ -10,7 +11,8 @@ thumbnail: { file: modelqa-preview.jpg, alt: ModelQAのモデルプレビュー�
 related: [gpu-timestamps]
 github: https://github.com/yuu053/ModelQA
 references:
-  - { title: ModelQAの操作ガイド, url: 'https://github.com/yuu053/ModelQA/blob/04371c1bbe430182fd9ed1ed8d4ec682eac6af2c/README.html' }
+  - { title: ModelQA 2.6.0の操作ガイド, url: 'https://github.com/yuu053/ModelQA/blob/33f27249285022b2b4972ede5f9bf39ad754eebe/README.html' }
+  - { title: ModelQA 2.2.0の操作ガイド, url: 'https://github.com/yuu053/ModelQA/blob/04371c1bbe430182fd9ed1ed8d4ec682eac6af2c/README.html' }
 ---
 
 import ArchitectureDiagram from "../../components/ArchitectureDiagram.astro";
@@ -35,5 +37,11 @@ import { sitePath } from "../../lib/site";
 ## 確認できた範囲
 
 開発中のUI検証では、プレビューを表示できること、操作領域の配置、直前のモデル表示が保たれることを確認しました。検証全体は合格に至っておらず、公開版2.2.0が動作するGPUの範囲や処理速度は、この試験では確認できていません。
+
+## 編集した動きが保存後も一致するか
+
+腕を振る動作と腰を前へ移動する動作を、外部の `.bin` を参照する二つのglTFに分けて用意しました。エディターで同じキャラクターに両方を追加し、一つのGLBに保存して開き直すと、元の待機動作を含む3本を選べました。
+
+保存したGLBから左前腕の回転と腰の移動を読み取り、各3キーの時刻と値を入力と照合しました。差はいずれも0.000001以内で、入力2本と出力1本をKhronos glTF Validatorに通した結果もエラー・警告ともに0件でした。ここで使ったのは検証用に自作したキャラクターです。
 
 <p><a href={sitePath("projects/modelqa/#development")}>担当範囲と検査画面</a>、<a href={sitePath("projects/modelqa/download/")}>配布版と変更履歴</a>を製品ページで確認できます。</p>

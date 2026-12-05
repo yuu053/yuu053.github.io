@@ -18,7 +18,7 @@ export const products = [
     name: "ModelQA",
     category: "3Dモデル検証ツール",
     repository: "yuu053/ModelQA",
-    description: "FBX・glTF・GLBを読み込み、モデルの見た目と、メッシュや材質の検査結果を同じ画面で確認できるWindows向けツールです。",
+    description: "FBX・glTF・GLBの形状や材質を検査できるWindows向けツールです。人型モデルの動きを編集し、手に装着した小物と一緒にGLBへ保存できます。",
     platform: "Windows 10 / 11（64-bit）",
     requirements: "DirectX 12対応GPU、メモリ8 GB以上",
     technologies: ["C++20", "Direct3D 12", "HLSL"],
@@ -32,15 +32,15 @@ export const products = [
     },
     development: {
       scope: "モデルの読み込みとプレビュー、Direct3D 12での描画、アニメーション編集、glTF・GLBの書き出しに携わりました。",
-      history: "開発履歴は2026年7月から11月まで確認できます。",
+      history: "2026年12月の2.6.0では、描画用シェーダー、検証ルール、操作ガイドを実行ファイルにまとめました。",
       dependencies: "ワークスペースを実装し、モデルの描画・プレビューと検査結果を同じ画面にまとめました。FBXの読み込みにはAssimpとufbx、glTFの処理にはtinygltfを使いました。ファイルがglTFの仕様に沿っているかはKhronos glTF Validatorでも検査し、操作画面はDear ImGuiで組みました。",
       decisions: [
         { name: "大きなFBXの表示と検査を分ける", description: "モデルの向きと全体の形を早い段階で確認できるよう、表示用のメッシュを簡略化します。診断用のプロセスには元のデータを渡し、計算量の上限に達した項目は「未完了」と表示します。" },
         { name: "接線がないモデルの法線マップを表示する", description: "接線がないモデルでは、UVを使って法線マップの向きを求めます。UVが退化して向きを計算できない箇所には、モデルが持つ元の法線を使います。" },
         { name: "書き出しに失敗しても元のデータを保護する", description: "glTF／GLBのマテリアルを上書きするときは、一時出力を検証してから元ファイルと置き換え、バックアップを作ります。FBXは別名エクスポートで扱います。" },
       ],
-      verification: "開発中のUIはRadeon RX 7700 XT、1920 × 1061、96 DPIで確認しました。モデルをプレビューでき、操作領域に欠けがなく、直前のモデル表示が保持されていました。検証全体は合格に至っておらず、公開版2.2.0の対応GPUや処理速度はこの結果から判断できません。配布版については、公開されたZIPの同梱物とSHA-256を照合しました。",
-      guide: "https://github.com/yuu053/ModelQA/blob/04371c1bbe430182fd9ed1ed8d4ec682eac6af2c/README.html",
+      verification: "2.6.0の単体EXEを別の作業フォルダーから起動し、Radeon RX 7700 XTでスキン付きモデルの描画、GPUによるメッシュ・テクスチャ解析、Khronos glTF Validatorの実行を確認しました。内蔵した50ファイルを書き出して元データと照合し、Release構成の自動テスト1,257件が通りました。RTX 4050 LaptopとクリーンなWindows環境での動作は未確認です。",
+      guide: "https://github.com/yuu053/ModelQA/blob/33f27249285022b2b4972ede5f9bf39ad754eebe/README.html",
       workflowImage: {
         file: "modelqa-import.jpg",
         width: 1120,
@@ -57,13 +57,19 @@ export const products = [
     features: [
       { name: "モデルと材質の確認", description: "FBX、glTF、GLBを開き、PBR材質やテクスチャ、UV、アニメーションを用途別の画面で確認できます。" },
       { name: "モデルの問題を調べる", description: "メッシュ、法線、接線、UV、スキニングの設定などを検査し、問題の重要度と該当箇所、修正の手がかりを表示します。" },
+      { name: "人型モデルの動作を作る", description: "対応する骨格に歩き・ジャンプなど24種類の基本動作を追加できます。同じキャラクター用のクリップを読み込み、二つの動きを並べて比較できます。" },
       { name: "検証結果の共有", description: "検証結果をHTML、JSON、Markdownのレポートやスクリーンショットとして保存できます。" },
     ],
     downloads: {
       packages: [
         { platform: "Windows x64", name: /^ModelQA-[\w.+-]+-Windows-x64\.zip$/i },
       ],
-      instructions: "ZIPを展開し、同梱のREADME.htmlを確認してください。ModelQA.exeとModelQA.pakは同じフォルダーに置きます。",
+      repositoryBuild: {
+        title: "ModelQA 2.6.0（未署名の開発ビルド）",
+        description: "ModelQA.exeを任意のフォルダーに保存して起動します。使い方はアプリの「ヘルプ」から開けます。昼夜の背景と環境光は手続き型になりました。",
+        url: "https://github.com/yuu053/ModelQA/blob/33f27249285022b2b4972ede5f9bf39ad754eebe/ModelQA.exe",
+      },
+      instructions: "2.2.0のZIP版は展開後、ModelQA.exeとModelQA.pakを同じフォルダーに置いて起動します。操作ガイドは同梱のREADME.htmlで開けます。",
     },
   },
 ];

@@ -72,11 +72,11 @@ Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です
 
 ## ModelQAの配布情報
 
-正本は [公開リポジトリの GitHub Releases](https://github.com/yuu053/ModelQA/releases) です。公開リポジトリの `main` には配布フォルダーがあります。バージョン別の配布を始めるには、ModelQAのリポジトリでReleaseを公開し、ビルド済みのZIPをReleaseに添付します。現行のパッケージスクリプトは `ModelQA-<バージョン>-Windows-x64.zip` を生成します。ZIPには `ModelQA.exe`、`ModelQA.pak`、`README.html` を含めます。
+バージョン選択欄と変更履歴は [公開リポジトリの GitHub Releases](https://github.com/yuu053/ModelQA/releases) から取得します。2.2.0の配布ZIPには `ModelQA.exe`、`ModelQA.pak`、`README.html` が含まれます。2.6.0はEXE単体で起動できるため、配布ページの `repositoryBuild` に確認済みの公開コミットと起動方法を記載しています。
 
 ビルド時に公開REST APIから1ページ最大100件で全ページを取得し、下書きを除きます。GitHubが指定した最新の安定版を初期選択します。指定が取得できないときは公開日が最新の安定版、安定版がないときは最新のプレリリースを選びます。変更履歴はテキストとして取り込み、「変更点」「使い方」などの見出しと箇条書きを整形して表示します。原文は各GitHub Releaseから開けます。
 
-配布リンクには、製品設定のファイル名規則に合うアップロード済みの添付物だけを採用します。GitHubが自動生成したソースアーカイブ、添付されたソースZIP、単体の `ModelQA.exe` はアプリ一式として案内しません。古いリリースに別の命名規則がある場合は、配布物を確認して `downloads.packages` にその規則と対応環境を追加します。
+配布リンクには、製品設定のファイル名規則に合うアップロード済みの添付物だけを採用します。GitHubが自動生成したソースアーカイブ、添付されたソースZIP、単体の `ModelQA.exe` はバージョン選択欄の候補から除きます。古いリリースに別の命名規則がある場合は、配布物を確認して `downloads.packages` にその規則と対応環境を追加します。
 
 ### 取得方式の比較
 
