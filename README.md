@@ -72,7 +72,7 @@ Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です
 
 ## ModelQAの配布情報
 
-バージョン選択欄と変更履歴は [公開リポジトリの GitHub Releases](https://github.com/yuu053/ModelQA/releases) から取得します。2.2.0の配布ZIPには `ModelQA.exe`、`ModelQA.pak`、`README.html` が含まれます。2.6.0のプレリリースには単体で起動できる `ModelQA.exe` が添付されています。各バージョンの起動方法はリリース本文の「使い方」に記載します。
+バージョン選択欄と変更履歴は [公開リポジトリの GitHub Releases](https://github.com/yuu053/ModelQA/releases) から取得します。2.2.0の配布ZIPには `ModelQA.exe`、`ModelQA.pak`、`README.html` が含まれます。3.0.0の変更点はダウンロードページにも掲載し、単体EXEは v3.0.0 に添付されると一覧から取得できます。2.6.0のプレリリースには単体で起動できる `ModelQA.exe` が添付されています。各バージョンの起動方法はリリース本文の「使い方」に記載します。
 
 ビルド時に公開REST APIから1ページ最大100件で全ページを取得し、下書きを除きます。GitHubが指定した最新の安定版を初期選択します。指定が取得できないときは公開日が最新の安定版、安定版がないときは最新のプレリリースを選びます。変更履歴はテキストとして取り込み、「変更点」「使い方」などの見出しと箇条書きを整形して表示します。原文は各GitHub Releaseから開けます。
 

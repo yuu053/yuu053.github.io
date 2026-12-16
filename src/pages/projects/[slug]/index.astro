@@ -22,9 +22,9 @@ const download = sitePath(`projects/${product.slug}/download/`);
       <h3>設計上の工夫</h3><dl class="lab-spec">{dev.decisions.map(decision => <div><dt>{decision.name}</dt><dd>{decision.description}</dd></div>)}</dl>
       <h3>検証方法と結果</h3><p>{dev.verification}</p>
       <h3>検査からレポート出力まで</h3><ol>{dev.workflow.map(step => <li>{step}</li>)}</ol>
-      <p><a href={dev.guide}>{product.name}の操作ガイド</a></p>{dev.workflowImage && <ProductImage image={dev.workflowImage} />}
+      <p><a href={dev.guide}>{product.name} 2.6.0の操作ガイド</a></p>{dev.workflowImage && <ProductImage image={dev.workflowImage} />}
     </section>}
-    <section class="content-block"><h2>利用環境と配布</h2><dl class="lab-spec"><div><dt>対応環境</dt><dd>{product.platform} · {product.requirements}</dd></div><div><dt>使用技術</dt><dd>{product.technologies.join(" / ")}</dd></div>{product.downloads && <div><dt>リリース</dt><dd><a href={download}>最新版・過去バージョン</a>　<a href={download + "#release-notes"}>変更履歴</a></dd></div>}</dl></section>
+    <section class="content-block"><h2>利用環境と配布</h2><dl class="lab-spec"><div><dt>対応環境</dt><dd>{product.platform} · {product.requirements}</dd></div><div><dt>使用技術</dt><dd>{product.technologies.join(" / ")}</dd></div>{product.downloads && <div><dt>リリース</dt><dd><a href={download}>最新版・過去バージョン</a>　<a href={download + "#modelqa-3-0"}>3.0.0の変更点</a></dd></div>}</dl></section>
   </div>
 </Layout>
 <style>.product-lead{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:2rem}.product-lead .page-head{margin:0}.prose.content-block>h2:first-child{border:0;margin:0;padding:0}.prose{max-width:64rem}@media(max-width:48rem){.product-lead{grid-template-columns:1fr}}</style>

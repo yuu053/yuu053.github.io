@@ -13,6 +13,7 @@ const repository = product.repository;
   <div class="shell page download-page">
     <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span><a href={sitePath(`projects/${product.slug}/`)}>{product.name}</a><span>/</span>ダウンロード</nav>
     <header class="page-head"><p class="kicker ruled">Releases</p><h1>{product.name} ダウンロード</h1><p>バージョンを選択して、公開日、変更履歴、配布ファイルを確認できます。</p></header>
+    {product.slug === "modelqa" && <p><a href="#modelqa-3-0">ModelQA 3.0.0 の変更点と使い方</a></p>}
     <div class="version-panel" id="download-panel" data-repository={repository ?? ""}>
       <div><label for="version">バージョン</label>
         <select id="version" disabled><option>{repository ? "バージョンを読み込み中…" : "配布元未設定"}</option></select>
@@ -26,6 +27,19 @@ const repository = product.repository;
         {repository && <p><a href={`https://github.com/${repository}/releases`}>GitHub Releasesを見る</a></p>}
       </section>
     </div>
+    {product.slug === "modelqa" && <section class="content-block" id="modelqa-3-0">
+      <h2>ModelQA 3.0.0 の変更点</h2>
+      <p>Windows x64 向けの未署名の開発検証版です。上の一覧にはGitHub Releasesで公開されたバージョンだけが表示されます。</p>
+      <ul>
+        <li><strong>ポリゴン削減</strong>　輪郭や継ぎ目を保ち、UV、法線、頂点色とアニメーション中の形状を比較します。目標よりも見た目を優先します。</li>
+        <li><strong>一括検査</strong>　複数のモデルを一覧で確認し、更新したファイルだけを再検査できます。</li>
+        <li><strong>作業の再開</strong>　作業用コピーから編集を再開できます。履歴の復元には同じPCに残っているキャッシュが必要です。</li>
+        <li><strong>大規模モデル</strong>　搭載メモリに応じてボーン数や変形検査などの処理上限を拡大しました。</li>
+      </ul>
+      <h3>ポリゴンを減らして別のGLBに保存する</h3>
+      <p>「モデル確認」→「シーン編集」→「モデル出力設定」で「面数を減らして別の GLB に保存」をオンにします。「見た目優先」で残す割合を指定し、「削減結果を試算」で面数とずれを確認してから「削減して別名保存…」を選びます。</p>
+      <p>初期値の50%は面数を半分にする目標です。形状によって削減量は変わります。保存後はモデルを開き直し、模様や動きも確認してください。</p>
+    </section>}
     <section class="content-block" id="release-notes"><h2>変更履歴</h2><div id="notes-content">リリースを選択すると変更履歴が表示されます。</div>
     <p><a id="selected-release" hidden>GitHubでこのリリースを見る</a></p><p id="updated" hidden>一覧の取得日時 <time id="updated-at"></time></p></section>
     {product.downloads?.instructions && <section class="content-block" id="install-guide"><h2>使い方</h2><p>{product.downloads.instructions}</p></section>}
