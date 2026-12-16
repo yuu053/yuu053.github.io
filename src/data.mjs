@@ -40,7 +40,7 @@ export const products = [
         { name: "書き出しに失敗しても元のデータを保護する", description: "glTF／GLBのマテリアルを上書きするときは、一時出力を検証してから元ファイルと置き換え、バックアップを作ります。FBXは別名エクスポートで扱います。" },
       ],
       verification: "3.0.0ではDebugとReleaseで自動テストが各1,320件通りました。Radeon RX 7700 XTで、アニメーション付きGLB、FBX、ポリゴン削減後のGLBを開き、読み込みのキャンセル後も直前のモデルが表示されることを確認しました。RTX 4050 LaptopとクリーンなWindows環境では未確認です。",
-      guide: "https://github.com/yuu053/ModelQA/blob/33f27249285022b2b4972ede5f9bf39ad754eebe/README.html",
+      guide: "https://github.com/yuu053/ModelQA/blob/v3.0.0/README.html",
       workflowImage: {
         file: "modelqa-import.jpg",
         width: 1120,
