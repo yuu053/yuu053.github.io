@@ -1,14 +1,13 @@
 export const profile = {
   handle: "yuu053",
   github: "https://github.com/yuu053",
-  roles: ["ゲームエンジンプログラマ", "ソフトウェアエンジニア", "オープンソース開発"],
-  headline: "C++とDirect3D 12で描画基盤と3Dツールを開発しています",
-  introduction: "ゲームプログラマのyuu053です。自作ゲームエンジンSyfEngineの描画基盤と、3Dモデルの表示・検査に使うModelQAを開発しています。",
-  technologies: ["C++20", "Direct3D 12", "HLSL"],
+  role: "ゲームプログラマ",
+  headline: "C++ と Direct3D 12 で、ゲームエンジンと 3D モデル検証ツールを開発しています。",
+  introduction: "ゲームプログラマの yuu053 です。自作ゲームエンジン SyfEngine では、深度描画や環境遮蔽の実装と高速化に取り組んでいます。ModelQA では、3D モデルの読み込みからプレビュー、アニメーション編集、書き出しまでを担当しました。",
   fields: [
-    { name: "グラフィックスプログラミング", description: "Direct3D 12とHLSLでリアルタイムの描画処理を実装し、パスごとのGPU時間を測っています。" },
-    { name: "ゲームエンジン開発", description: "C++20で描画基盤を開発し、エディターからシーンを描画・検証できるようにしています。" },
-    { name: "開発者向けツール", description: "3Dアセットを表示し、検査で見つかった問題をモデル上で確認してレポートに残すツールを作っています。" },
+    { name: "リアルタイム描画", technologies: "Direct3D 12、HLSL", description: "深度描画と環境遮蔽のシェーダーを実装し、パスごとの GPU 時間を測定しています。", example: "SyfEngine の描画改善", path: "projects/syfengine/#studies" },
+    { name: "ゲームエンジン開発", technologies: "C++、Direct3D 12", description: "メッシュごとの描画準備を並列化し、画面に表示されたフレームとカメラの状態を対応付けています。", example: "フレーム管理の実装", path: "articles/syfengine-frame/" },
+    { name: "3D ツール開発", technologies: "C++20、Dear ImGui、glTF、FBX", description: "モデルを描画するビューポートを実装し、検査で見つかった問題を 3D 画面とレポートで確認できるようにしました。", example: "ModelQA の担当範囲", path: "projects/modelqa/#development" },
   ],
 };
 
@@ -17,8 +16,9 @@ export const products = [
     slug: "modelqa",
     name: "ModelQA",
     category: "3Dモデル検証ツール",
+    summary: "モデルの読み込み、描画、アニメーション編集を担当しました。検査で見つかった問題を 3D 画面で確認できます。",
     repository: "yuu053/ModelQA",
-    description: "FBX・glTF・GLBをまとめて検査し、問題のある箇所を3D画面で確認できます。3.0では、見た目を保ちながらポリゴンを減らし、元のモデルを残して別のGLBに保存できます。",
+    description: "FBX・glTF・GLB をまとめて検査する Windows 向けのツールです。検査結果とモデルを見比べながら、問題のある箇所を 3D 画面で確認できるようにしました。",
     platform: "Windows 10 / 11（64-bit）",
     requirements: "DirectX 12対応GPU、メモリ8 GB以上",
     technologies: ["C++20", "Direct3D 12", "HLSL"],
@@ -29,9 +29,14 @@ export const products = [
       width: 1919,
       height: 1026,
       preview: { file: "modelqa-preview.jpg", width: 1120, height: 599 },
+      annotations: [
+        { label: "ビューポート", detail: "モデルの姿勢とボーンの位置を、同じ視点で確認できます。", area: [4, 80, 750, 341] },
+        { label: "アニメーション設定", detail: "右側の一覧から、モデルに収録された動きを選びます。", area: [760, 80, 355, 341] },
+        { label: "タイムライン", detail: "再生位置を移動し、キーフレームの配置を確認します。", area: [4, 426, 1112, 170] },
+      ],
     },
     development: {
-      scope: "モデルの読み込みとプレビュー、Direct3D 12での描画、アニメーション編集、glTF・GLBの書き出しに携わりました。",
+      scope: "モデルの読み込みとプレビュー、Direct3D 12 での描画、アニメーション編集、glTF・GLB の書き出しを担当しました。",
       history: "2.6.0でシェーダーや操作ガイドを単体EXEにまとめ、3.0.0で複数ファイルの検査、作業用コピーとポリゴン削減を追加しました。",
       dependencies: "ワークスペースを実装し、モデルの描画・プレビューと検査結果を同じ画面にまとめました。FBXの読み込みにはAssimpとufbx、glTFの処理にはtinygltfを使いました。ファイルがglTFの仕様に沿っているかはKhronos glTF Validatorでも検査し、操作画面はDear ImGuiで組みました。",
       decisions: [
@@ -47,6 +52,11 @@ export const products = [
         height: 630,
         alt: "ModelQAに三角形のglTFを読み込んだ検証画面。左にモデルのプレビュー、右にマテリアルとUVビュー。",
         caption: "開発検証時の実画面 · glTFの読み込み",
+        annotations: [
+          { label: "読み込み結果", detail: "左のビューポートには、開いた glTF の三角形が表示されています。", area: [7, 120, 679, 482] },
+          { label: "Issue QA", detail: "上部の「Issue QA」タブから、検査結果と問題のある箇所を確認します。", area: [253, 25, 63, 31] },
+          { label: "UV ビュー", detail: "右下に、UV セットの選択とテクスチャ背景の表示設定があります。", area: [694, 423, 425, 184] },
+        ],
       },
       workflow: [
         "FBX・glTF・GLBを開き、モデルの向きや材質をビューポートで確認します。",

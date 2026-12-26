@@ -1,0 +1,46 @@
+---
+interface Props { caption: string; columns: string[]; compact?: boolean }
+const { caption, columns, compact = false } = Astro.props;
+---
+<div class="data-table" role="region" aria-label={caption} tabindex="0">
+  <table class:list={{compact}}>
+    <caption>{caption}<span aria-hidden="true" hidden>左右にスクロールできます</span></caption>
+    <thead><tr>{columns.map(col => <th scope="col">{col}</th>)}</tr></thead>
+    <tbody><slot /></tbody>
+  </table>
+</div>
+<script>
+  const observer = new ResizeObserver(entries => {
+    // 案内の表示で見出しの高さが変わるため、サイズ計測と表示更新は別フレームに分ける。
+    requestAnimationFrame(() => {
+      for (const { target } of entries) {
+        const region = target as HTMLElement;
+        const scrollable = region.scrollWidth > region.clientWidth + 1;
+        region.querySelector("caption span")!.toggleAttribute("hidden", !scrollable);
+        region.tabIndex = scrollable ? 0 : -1;
+      }
+    });
+  });
+  for (const region of document.querySelectorAll(".data-table")) observer.observe(region);
+</script>
+<style>
+  .data-table { container-type: inline-size; overflow-x: auto; scrollbar-color: var(--line) var(--paper); }
+  caption { width: 100cqw; position: sticky; left: 0; text-wrap: pretty; }
+  caption span { display: block; color: var(--secondary); margin-top: .22rem; font-size: .88em; font-weight: 400; }
+  thead th { word-break: keep-all; text-wrap: balance; }
+  tbody :global(th), thead th:first-child { position: sticky; left: 0; z-index: 1; }
+  tbody :global(th) { background: var(--paper); }
+  tbody :global(tr:hover) { background: var(--surface); }
+  @container (max-width: 38rem) {
+    table { font-size: .89rem; }
+    table :global(:is(th,td)) { padding: .6rem .6rem; min-width: 4.75em; }
+    table :global(th) { word-break: auto-phrase; }
+    table thead th { word-break: keep-all; }
+    table :global(th:first-child) { max-width: 38cqw; box-shadow: 1px 0 var(--rule); }
+    table.compact { font-size: clamp(.81rem,3.95cqw,.91rem); }
+    table.compact :global(:is(th,td)) { min-width: 0; white-space: nowrap; padding: .64rem .35em; text-align: center; }
+  }
+  @container (max-width: 19.5rem) {
+    table.compact :global(:is(th,td)) { padding-inline: .16em; }
+  }
+</style>

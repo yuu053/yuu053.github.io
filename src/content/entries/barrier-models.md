@@ -1,8 +1,10 @@
 ---
-title: Enhanced BarriersとLegacy Barriersをどう選ぶか
-summary: Enhanced Barriersでは、次のパスが読むテクスチャについて、待ち合わせる処理とアクセスの種類を個別に指定できます。描画先をポストプロセスで読む例で、Legacy Barriersとの違いを説明します。
+title: パス間の依存を Direct3D 12 のバリアに落とす
+summary: CORTAOの中間画像を例に、書き込みを待つ場面と読み終わるまで再利用を待つ場面を分ける。
+abstract: SyfEngineのCORTAOでは、準備パスが書いた深度と法線を本体が読み、最後のフィルターが同じ領域に別の値を書く。この依存を出発点に、Legacy BarriersとEnhanced Barriersが表現する情報を比較する。両方式の速度差は未計測である。
 category: Comparison
 published: 2026-11-30
+updated: 2026-12-13
 status: 技術解説
 tags: [同期, リソース管理, Direct3D 12]
 technologies: [Direct3D 12, Enhanced Barriers]
@@ -12,7 +14,13 @@ references:
   - { title: Using Resource Barriers to Synchronize Resource States ／Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3d12/using-resource-barriers-to-synchronize-resource-states-in-direct3d-12' }
 ---
 
-## 書き込んだ色を次のパスで読む
+## CORTAO で同じ画像を二度使う
+
+SyfEngineのRenderGraphに登録したCORTAOの3パスを考えます。Prepareが深度と法線を画像Aに書き、MainがAを読んで画像Bに遮蔽の計算結果を書きます。FilterはBを読み、使い終わったAに最終結果を書き戻します。
+
+ここには二つの依存があります。MainがAを読む前にPrepareの書き込みを見えるようにすることと、FilterがAを上書きする前にMainの読み出しを終えることです。後者ではAの内容を引き継がなくても、読み手が使い終えるまで領域を再利用できません。
+
+## 状態と同期範囲の表現
 
 描画先に使ったテクスチャをポストプロセスでサンプルするには、前の書き込みが後続の読み取りから正しく見える必要があります。Direct3D 12の2種類のバリアは、この依存関係を異なる粒度で記述します。以下は公式仕様に基づく比較です。
 

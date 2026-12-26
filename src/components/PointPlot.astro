@@ -1,9 +1,10 @@
 ---
 import { sitePath } from "../lib/site";
+
 interface Axis { label: string; min: number; max: number; ticks: number[] }
 interface Props {
   kind: "line" | "scatter" | "histogram"; title: string; x: Axis; y: Axis;
-  points: {x: number; y: number}[]; binWidth?: number; conditions: string; source: string;
+  points: { x: number; y: number }[]; binWidth?: number; conditions: string; source: string;
 }
 const { kind, title, x, y, points, binWidth, conditions, source } = Astro.props;
 if (x.max <= x.min || y.max <= y.min || (kind === "histogram" && (!(binWidth && binWidth > 0) || y.min !== 0))) {
@@ -12,21 +13,101 @@ if (x.max <= x.min || y.max <= y.min || (kind === "histogram" && (!(binWidth && 
 if (points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < x.min || p.x > x.max || p.y < y.min || p.y > y.max)) {
   throw new Error(`計測値がグラフの軸範囲外です: ${title}`);
 }
-const left = 68, right = 566, top = 18, bottom = 166;
-const px = (value: number) => left + (value - x.min) / (x.max - x.min) * (right - left);
-const py = (value: number) => bottom - (value - y.min) / (y.max - y.min) * (bottom - top);
+const px = (value: number) => 100 * (value - x.min) / (x.max - x.min);
+const py = (value: number) => 100 * (y.max - value) / (y.max - y.min);
+const polyline = points.map(p => px(p.x).toFixed(3) + "," + py(p.y).toFixed(3)).join(" ");
+// 等間隔の折れ線では横軸とスライダーの各目盛りが一致する。
+const inspect = kind === "line" && points.length > 1 && points.every((p,i) =>
+  Math.abs(px(p.x) - (100 * i / (points.length - 1))) < .0001);
 ---
-<figure class="plot"><figcaption><strong>{title}</strong></figcaption>
-  <svg viewBox="0 0 590 221" role="img" aria-label={title + "。横軸 " + x.label + "、縦軸 " + y.label}>
-    {y.ticks.map(tick => <g><line x1={left} x2={right} y1={py(tick)} y2={py(tick)} /><text x={left-7} y={py(tick)+4} text-anchor="end">{tick}</text></g>)}
-    {x.ticks.map(tick => <g><line x1={px(tick)} x2={px(tick)} y1={bottom} y2={bottom+4} /><text x={px(tick)} y={bottom+19} text-anchor="middle">{tick}</text></g>)}
-    <path d={`M ${left} ${top} V ${bottom} H ${right}`} stroke="currentColor" fill="none" />
-    {kind === "line" && <polyline points={points.map(p => px(p.x) + "," + py(p.y)).join(" ")} fill="none" stroke="var(--green)" stroke-width="2.4" />}
-    {kind === "scatter" && points.map(p => <circle cx={px(p.x)} cy={py(p.y)} r="3.5" fill="var(--green)" opacity=".75" />)}
-    {kind === "histogram" && points.map(p => <rect x={px(p.x)} y={py(p.y)} width={Math.max(0, px(p.x+binWidth!) - px(p.x)-1)} height={bottom-py(p.y)} fill="var(--green)" />)}
-    <text x={(left+right)/2} y="211" text-anchor="middle">{x.label}</text>
-    <text transform="translate(16 92) rotate(-90)" text-anchor="middle">{y.label}</text>
-  </svg>
-  <p class="figure-note">{conditions} · <a href={sitePath(source)}>元データ CSV</a></p>
+<figure class="plot">
+  <figcaption><strong>{title}</strong></figcaption>
+  <div class="legend">
+    <span>{y.label}</span>
+    {inspect && <span class="reading" hidden></span>}
+  </div>
+  <div class:list={["chart",kind]}>
+    <div class="drawing" role="img" aria-label={title + "。横軸 " + x.label + "、縦軸 " + y.label}>
+      {y.ticks.map(tick => <span class="ytick" style={`top:${py(tick)}%`}><i>{tick}</i></span>)}
+      {x.ticks.map((tick,i) => <span class:list={["xtick", { minor: i % 2 === 1 && i !== x.ticks.length - 1 }]} style={`left:${px(tick)}%`}>{tick}</span>)}
+      {kind === "line" && <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points={polyline} vector-effect="non-scaling-stroke" fill="none" stroke="var(--before)" stroke-width="2.2" />
+      </svg>}
+      {kind === "scatter" && <svg>
+        {points.map(p => <circle cx={px(p.x)+"%"} cy={py(p.y)+"%"} r="4" fill="var(--before)" opacity=".75">
+          <title>{p.x.toFixed(5)} / {p.y.toFixed(5)}</title>
+        </circle>)}
+      </svg>}
+      {kind === "histogram" && points.map(p =>
+        <span class="bin" style={`left:${px(p.x)}%;height:${100 - py(p.y)}%;width:${px(p.x+binWidth!) - px(p.x)}%`}>
+          <i>{p.y}</i>
+        </span>)}
+    </div>
+    {inspect && <div class="inspection" hidden>
+      <span class="cursor" aria-hidden="true"></span>
+      <input type="range" min="0" max={points.length-1} value="0" aria-label={x.label}
+        data-samples={JSON.stringify(points.map(p => [p.x, p.y.toFixed(3), py(p.y).toFixed(3)]))} />
+    </div>}
+  </div>
+  <p class="axis-name">{x.label}</p>
+  <p class="figure-note">{conditions} <a href={sitePath(source)} download>元データ CSV</a></p>
 </figure>
-<style>.plot{padding:1rem;background:var(--white);border:1px solid var(--rule)}svg{display:block;width:100%;height:auto;margin-block:.65rem}text{font:13px var(--sans);fill:var(--secondary)}line{stroke:var(--rule)}@media(max-width:32rem){.plot{padding:.6rem}text{font-size:17px}}</style>
+<script>
+  for (const inspect of document.querySelectorAll<HTMLElement>(".plot .inspection")) {
+    const input = inspect.querySelector("input")!;
+    const reading = inspect.closest(".plot")!.querySelector<HTMLElement>(".reading")!;
+    const samples: [number,string,string][] = JSON.parse(input.dataset.samples!);
+    function update() {
+      const [frame, time, top] = samples[input.valueAsNumber];
+      inspect.style.setProperty("--x", (100 * input.valueAsNumber / (samples.length - 1)) + "%");
+      inspect.style.setProperty("--y", top + "%");
+      reading.textContent = "Frame " + frame + "  /  " + time + " ms";
+      input.setAttribute("aria-valuetext", "フレーム " + frame + "、" + time + " ms");
+    }
+    input.addEventListener("input", update);
+    update();
+    reading.hidden = inspect.hidden = false;
+  }
+</script>
+<style>
+  .plot { container-type: inline-size; }
+  figcaption { text-wrap: balance; }
+  .legend, .axis-name { font-size: .9rem; line-height: 1.7; color: var(--secondary); }
+  .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .85rem; justify-content: space-between; margin-top: .75rem; }
+  .reading { font: 600 1rem var(--sans); color: var(--before); }
+  .chart {
+    position: relative; height: clamp(10rem, 33cqw, 16.5rem);
+    margin: 1.75rem 1.2rem 2.2rem 3.45rem; font: .9rem var(--sans); color: var(--secondary);
+  }
+  .drawing, .inspection, .chart svg, input { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart svg { overflow: visible; }
+  .drawing { background: var(--graph-paper); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .xtick, .ytick, .ytick i { position: absolute; }
+  .xtick { top: 100%; transform: translateX(-50%); }
+  .xtick::before { content: ""; display: block; width: 1px; height: .32rem; margin: 0 auto .35rem; background: var(--secondary); }
+  .ytick { width: 100%; border-top: 1px dashed #47566a; }
+  .ytick i { right: calc(100% + .55em); transform: translateY(-50%); font-style: normal; }
+  .bin { position: absolute; bottom: 0; background: var(--after); border-inline: 1px solid var(--paper); }
+  .bin i { position: absolute; bottom: 100%; margin-bottom: .45em; width: 100%; text-align: center; color: var(--ink); font-style: normal; }
+  .cursor { position: absolute; left: var(--x); height: 100%; border-left: 1px solid var(--before); }
+  .cursor::before {
+    content: ""; position: absolute; top: var(--y); transform: translate(-55%,-50%);
+    width: .82rem; height: .82rem; border-radius: 50%; border: 2px solid white; background: var(--blue);
+  }
+  input { margin: 0; appearance: none; cursor: ew-resize; touch-action: pan-y; opacity: 0; }
+  input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+  input::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
+  .inspection:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .axis-name { text-align: center; margin-bottom: 1rem; margin-left: 2.25rem; }
+  a { display: inline-flex; align-items: center; gap: .2rem; margin-left: .2em; text-decoration: none; }
+  @container (max-width: 25rem) {
+    .chart { font-size: .81rem; margin-inline: 2.95rem 1rem; }
+    .legend, .axis-name { font-size: .83rem; }
+    .reading { font-size: .91rem; }
+  }
+  @container (max-width: 18rem) {
+    .histogram { margin-inline: 1.85rem .65rem; }
+    .histogram .xtick.minor { display: none; }
+    .bin i { font-size: min(.81rem, 5.7cqw); }
+  }
+</style>

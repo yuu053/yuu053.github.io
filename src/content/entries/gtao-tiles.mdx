@@ -1,0 +1,61 @@
+---
+title: GTAO のフィルターを 16×16 に広げる
+summary: 16×16の試作は5走行とも速かった。画像が一致しても、標準の8×8を維持した理由を検討する。
+abstract: SyfEngineのGTAOフィルターで、1グループが処理する範囲を8×8から16×16に広げた。Sponzaではフィルターが0.2804 msから0.2210 msに短縮し、固定視点での画素差はゼロだった。一方で共有メモリの宣言量は3.24倍になり、既存のシェーダーと実行側が前提にするグループ寸法も変わる。採用の判断には、この二つの条件が残った。
+category: Optimization
+alsoIn: [Comparison]
+published: 2026-12-13
+status: 実測
+tags: [SyfEngine, GTAO, 環境遮蔽, HLSL, GPU計測]
+technologies: [Direct3D 12, HLSL]
+related: [cortao, depth-wave, sponza-ao]
+references:
+  - { title: GroupMemoryBarrierWithGroupSync — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/groupmemorybarrierwithgroupsync' }
+  - { title: numthreads — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/sm5-attributes-numthreads' }
+---
+
+import TileResults from "../../components/TileResults.astro";
+import { sitePath } from "../../lib/site";
+
+## 8×8の出力に100個の値が要る理由
+
+画面上の環境遮蔽（AO）を平滑化するとき、柱と床の境界まで平均すると影がにじむ。SyfEngineの `GTAO_Filter_CS.hlsl` は中心を含む3×3画素を調べ、奥行きや面の向きが異なるほど重みを下げる。
+
+隣り合う出力画素は、同じ入力を何度も参照する。そこで64スレッドが8×8画素を担当し、外周1画素を足した10×10の入力を共有メモリに用意する。次は検証版 `0c211e71` の配列宣言だ。
+
+```hlsl
+groupshared float2 GtaoTileDepth[100];
+groupshared float4 GtaoTileNormalVisibility[100];
+```
+
+前者にはビュー空間の深度と有効フラグ、後者には法線とフィルター前のAOを入れる。1地点あたり6成分で24バイト。64スレッドで100地点を分担するため、インデックスは各レーンの番号から64ずつ進める。画面外のレーンも共有値の準備と `GroupMemoryBarrierWithGroupSync` を終えてから抜ける。最後のグループで一部のスレッドだけが同期に到達する事態を避けるためだ。
+
+## 外周を含む入力数と共有量
+
+出力を幅W、高さHとすると、1出力あたりの共有配列の要素数は **(W + 2)(H + 2) / (W × H)** となる。8×8では100 / 64 ≈ 1.56、16×16では324 / 256 ≈ 1.27。タイルを広げるほど、隣のグループと重複して用意する外周の比率が下がる。
+
+同時に、1グループが使う共有メモリは2,400バイトから7,776バイトに増える。この式から求まるのは配列の要素数である。実際のメモリ転送量や、GPUが同時に実行できたグループ数までは分からない。
+
+## タイル寸法と精度を分けて測る
+
+2026年11月30日の実験ではCore i5-12600KF、Radeon RX 7700 XTを使用した。Sponzaを1920 × 1080、露出−6 EV、同じカメラで描画し、各構成に対応するシェーダーとディスパッチ数を使った。96フレームのうち先頭20枚を除き、残り76枚の中央値を5走行で集計した。基準はFP32の8×8。法線の2成分だけをFP16で保管する案も同じ寸法で測った。
+
+<TileResults />
+
+16×16のフィルターは5組すべてで8×8を下回り、代表値の差は約0.059 msだった。固定視点の2,073,600画素では全成分が一致した。FP16版は共有量を400バイト節約できる一方、1,253画素で最大1階調の差が出た。
+
+シーン全体の走行中央値は8×8で7.882〜8.024 ms、16×16で7.757〜7.960 msとなり、範囲が重なる。フィルター区間の短縮がそのままフレームの短縮に現れるとは言えない。
+
+## 8×8のまま読み出し方を変えた結果
+
+グループ寸法を固定した別の比較では、復元済みの位置も共有したところ、フィルターは0.28112 msから0.41440 msに増え、2,897画素が変化した。深度だけを共有する場合は0.28088 msだった。
+
+さらに別の5走行では、1グループに出力4区画を割り当てると0.28080 msから0.46116 msに増えた。背景判定だけをWave内でまとめた案は0.28008 ms。可視性ビットの書き込みで有効だった集約も、ここでは差が0.001 msに届かない。
+
+<p class="sources"><a href={sitePath("assets/syfengine/gtao-depth-reuse.csv")} download>深度・位置の共有 15走行（CSV）</a><a href={sitePath("assets/syfengine/gtao-wave-quad.csv")} download>4区画とWave集約 15走行（CSV）</a></p>
+
+## 標準を8×8に残した理由
+
+検証時点のSyfEngineでは、シェーダーを配布用に変換するShader Cook、RenderGraphの検査、実行時のディスパッチがいずれも8×8を前提にしていた。幅1920画素を処理するには、8×8なら横240グループ、16×16なら120グループを送る。後者の数で以前の8×8シェーダーを呼ぶと、横960画素しか担当できない。
+
+16×16は専用の実験環境で試した構成だ。既存の変換済みシェーダーやCORTAOとの組み合わせでも正しい寸法を選べるようにするまで、標準の8×8を維持した。移動時の画質と別のGPUでの性能も、この実験には含めていない。

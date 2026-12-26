@@ -1,8 +1,66 @@
 ---
 import { sitePath } from "../lib/site";
-interface Picture { file: string; width: number; height: number; alt: string; caption: string; preview?: { file: string; width: number; height: number } }
+interface Picture {
+  file: string; width: number; height: number; alt: string; caption: string;
+  preview?: { file: string; width: number; height: number };
+  annotations?: { area: number[]; label: string; detail: string }[];
+}
 interface Props { image: Picture; priority?: boolean }
 const { image, priority = false } = Astro.props;
 const display = image.preview ?? image;
+const group = priority ? "product-view" : "workflow-view";
+// プレビュー画像上の左上座標と幅・高さを、画面サイズに依存しない割合に直す。
+function region([x, y, w, h]: number[]) {
+  if (![x,y,w,h].every(Number.isFinite) || x < 0 || y < 0 || w <= 0 || h <= 0 || x+w > display.width || y+h > display.height) {
+    throw new Error(`画像の注釈範囲を確認してください: ${display.file}`);
+  }
+  return `left:${100*x/display.width}%;top:${100*y/display.height}%;width:${100*w/display.width}%;height:${100*h/display.height}%`;
+}
 ---
-<figure class="media"><img src={sitePath("assets/" + display.file)} width={display.width} height={display.height} alt={image.alt} loading={priority ? "eager" : "lazy"} /><figcaption>{image.caption}　<a href={sitePath("assets/" + image.file)}>画像を拡大</a></figcaption></figure>
+<figure style={`--ratio:${display.width}/${display.height}`}>
+  <img src={sitePath("assets/" + display.file)} width={display.width} height={display.height} alt={image.alt} loading={priority ? "eager" : "lazy"} />
+  <figcaption>
+    <div class="legend">{image.caption}
+      <a href={sitePath("assets/" + image.file)}>画像を拡大</a>
+    </div>
+    {image.annotations && <div class="key" role="group" aria-label="画面各部の説明">
+      {image.annotations.map(({ label, detail, area },i) => <>
+        <input type="radio" class="sr-only" name={group} id={`${group}-${i}`} checked={i === 0} aria-describedby={`${group}-note-${i}`} />
+        <label for={`${group}-${i}`}>
+          <span class="overlay" aria-hidden="true"><span class="region" style={region(area)}></span></span>
+          {label}
+        </label>
+        <p id={`${group}-note-${i}`}>{detail}</p>
+      </>)}
+    </div>}
+  </figcaption>
+</figure>
+<style>
+  figure { position: relative; container-type: inline-size; }
+  img { width: 100%; border-radius: var(--radius); outline: 1px solid var(--line); outline-offset: -1px; }
+  figcaption { font-size: .93rem; letter-spacing: 0; color: var(--secondary); line-height: 1.7; margin-top: .7rem; }
+  .legend, a, .key, label { display: flex; align-items: center; gap: .3rem 1.35rem; }
+  .legend, .key { flex-wrap: wrap; }
+  a, label { gap: .36em; text-decoration: none; cursor: pointer; }
+  .key { margin-top: .32rem; row-gap: 0; }
+  label { min-height: 2.65rem; color: var(--accent); }
+  .overlay { position: absolute; inset: 0 0 auto; aspect-ratio: var(--ratio); pointer-events: none; }
+  .region { position: absolute; pointer-events: auto; border-radius: .12rem; }
+  input:checked + label, label:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .42em; text-decoration-color: var(--accent); }
+  label:hover .region { box-shadow: inset 0 0 0 1px var(--ink); }
+  input:checked + label .region { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px #0009; }
+  input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+  p { display: none; order: 1; flex-basis: 100%; color: var(--body); padding-top: .3rem; }
+  input:checked + label + p { display: block; }
+  @container(max-width: 34rem) {
+    figcaption { font-size: .86rem; }
+    .legend, .key { column-gap: .85rem; }
+    .key { column-gap: .7rem; }
+    .key label { font-size: .83rem; }
+  }
+  @container(max-width: 20rem) {
+    .key { display: grid; gap: .1rem; margin-top: .55rem; }
+    .key label { min-height: 2.25rem; font-size: .88rem; }
+    p { order: 0; padding: 0 0 .5rem; }
+  }
+</style>

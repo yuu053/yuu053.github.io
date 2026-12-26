@@ -1,0 +1,124 @@
+---
+import { categoryNames, sitePath, type Entry } from "../lib/site";
+import { Image } from "astro:assets";
+import aoOff from "../../public/assets/sponza-ao/off-960.webp";
+import cortao from "../../public/assets/sponza-ao/cortao-960.webp";
+import gtao from "../../public/assets/sponza-ao/gtao-960.webp";
+import { readRows } from "../lib/measurements";
+import { bistroViews } from "../lib/bistro";
+import { comparisons } from "../lib/scene-times";
+import frames from "../../public/assets/sponza-bistro/frames.csv?raw";
+
+interface Props { entry: Entry }
+const { entry } = Astro.props;
+const { id, data: { thumbnail } } = entry;
+const play = bistroViews.find(row => row.view === "Play")!;
+
+function frameTrace() {
+  const samples = readRows(frames).filter(row =>
+    row.scene === "hall" && row.aoMode === "CORTAO" && row.run === "1" && row.version === "final");
+  return samples.map(({ frame, sceneMs }) => `${24 + (Number(frame) - 22) * 5.76},${(168 - (Number(sceneMs) - 7.4) * 110).toFixed(1)}`).join(" ");
+}
+---
+<div class="note-visual" aria-hidden="true">
+  {id === "depth-wave" ?
+    <svg viewBox="0 0 480 204" class="lanes">
+      {[0,1,2,3].map(i => [1,-1].map(sign =>
+        <g transform={`translate(0 102) scale(1 ${sign})`}>
+          <path d={`M${57+59*i} 36 C${57+59*i} ${-6+10*i} ${308-i*9} ${-4+10*i} 389 0`} />
+          <rect x={39+59*i} y="36" width="36" height="36" />
+        </g>
+      ))}
+      <rect class="word" x="389" y="81" width="42" height="42" />
+    </svg>
+  : id === "gtao-tiles" ?
+    <svg viewBox="0 0 480 204" class="tiles">
+      {[8,16].map((n,i) => <g>
+        <g transform={`matrix(${i ? 9.3 : 16} 0 ${i ? -3.95 : -7} ${i ? 7.3 : 12.6} ${i ? 310 : 84} ${i ? 28 : 36})`}>
+          <rect width={n} height={n} />
+          <rect class="center" x={(n-4)/2} y={(n-4)/2} width="4" height="4" />
+          {Array.from({length:n-1},(_,i) => <path d={`M0 ${i+1}h${n}M${i+1} 0v${n}`} />)}
+        </g>
+        <text x={i ? 352 : 120} y="179" text-anchor="middle">{n} × {n}</text>
+      </g>)}
+    </svg>
+  : id === "cortao" ?
+    <div class="split">
+      <Image src={aoOff} alt="" width={720} quality={84} loading="lazy" />
+      <Image src={cortao} alt="" width={720} quality={84} loading="lazy" />
+      <div><span>AOなし</span><span>CORTAO</span></div>
+    </div>
+  : id === "bistro-play" ?
+    <svg viewBox="0 0 480 204" class="rates">
+      {[play.before, play.after].map(({ fps },i) => <g transform={`translate(100 ${58 + 70*i})`}>
+        <text x="-12" y="21" text-anchor="end">{i ? "変更後" : "変更前"}</text>
+        <rect width={fps * 2.65} height="27" rx="3" fill={i ? "var(--after)" : "var(--before)"} />
+        <text x={fps * 2.65 + 14} y="21">{fps.toFixed(1)} FPS</text>
+      </g>)}
+      <path d="M100 34v136" stroke="#9cabbe" stroke-width="2" />
+    </svg>
+  : id === "ao-pass-budget" ?
+    <svg viewBox="0 0 480 204">
+      {comparisons.filter(c => c.method === "CORTAO" || c.name.startsWith("Bistro")).map(({name, saving}, i) =>
+        <g transform={`translate(${124 + i*232} 0)`}>
+          <circle cx="0" cy="88" r="59" stroke="#183058" stroke-width="12" fill="none" />
+          <circle cx="0" cy="88" r="59" pathLength="100" stroke={i ? "var(--before)" : "var(--signal)"}
+            stroke-width="12" stroke-dasharray={`${saving} 100`} fill="none" transform="rotate(-90 0 88)" />
+          <text y="96" text-anchor="middle">{saving.toFixed(1)}%</text>
+          <text y="184" text-anchor="middle">{name.split("（")[0]}</text>
+        </g>
+      )}
+    </svg>
+  : id === "gpu-timestamps" ?
+    <svg viewBox="0 0 480 204" fill="none">
+      <path d="M24 27v150h432" stroke="#7689a4" stroke-width="2" />
+      <polyline points={frameTrace()} stroke="var(--before)" stroke-width="3" stroke-linejoin="round" />
+    </svg>
+  : id === "barrier-models" ?
+    <svg viewBox="0 0 480 204">
+      {["Prepare","Main","Filter"].map((name,i) => <g transform={`translate(${18+i*162} 76)`}>
+        <rect width="120" height="52" rx="5" stroke={i === 1 ? "var(--before)" : "var(--signal)"} stroke-width="3" fill="#04122d"/>
+        <text x="60" y="34" text-anchor="middle">{name}</text>
+        {i < 2 && <path d="M126 26h29m-9-8 9 8-9 8" fill="none" stroke="white" stroke-width="2"/>}
+      </g>)}
+    </svg>
+  : id === "sponza-ao" ?
+    <Image src={gtao} alt="" width={720} quality={84} loading="lazy" />
+  : thumbnail ?
+    <img src={sitePath("assets/" + thumbnail.file)} alt="" loading="lazy" />
+  : <span>{categoryNames[entry.data.category]}</span>}
+</div>
+<style>
+  .note-visual {
+    aspect-ratio: 480 / 204; position: relative; overflow: hidden; border-radius: var(--radius);
+    background-color: #020812; background-image: linear-gradient(#133d723f 1px, transparent 1px), linear-gradient(90deg, #133d723f 1px, transparent 1px);
+    background-size: 100% 7.353%, 3.125% 100%; display: grid; place-items: center;
+    color: var(--accent); font: 600 1.35rem var(--sans); container-type: inline-size;
+  }
+  .note-visual::after { content: ""; position: absolute; inset: 0; border: 1px solid #576b8a73; border-radius: inherit; transition: border-color .25s; }
+  .note-visual > :is(svg,img,div), .split img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  svg, img { transition: transform .35s; }
+  :global(a:is(:hover,:focus-visible)) .note-visual::after { border-color: var(--accent); }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :global(a:is(:hover,:focus-visible)) :is(svg,img) { transform: scale(1.045); }
+  }
+  text { font: 23px var(--sans); fill: var(--ink); }
+  .lanes { stroke: #277cff; stroke-width: 2; fill: none; }
+  .lanes rect { stroke-width: 3; fill: #0c49d659; filter: drop-shadow(0 0 7px #034cf0a8); }
+  .lanes .word { stroke: var(--before); fill: #004752; filter: drop-shadow(0 0 8px #00e6ff7a); }
+  .tiles { fill: none; }
+  .tiles rect, .tiles g path { stroke: #2783ff; vector-effect: non-scaling-stroke; stroke-width: 1; }
+  .tiles rect { fill: #1056db29; stroke-width: 1.4; }
+  .tiles .center { stroke: var(--before); fill: #11e7fb66; }
+  .tiles text { font-size: 20px; }
+  .split img { object-position: 50% 85%; }
+  .split img + img { clip-path: inset(0 0 0 50%); }
+  .split::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; background: white; box-shadow: 0 0 3px #0008; }
+  .split div { position: absolute; display: flex; justify-content: space-between; inset: auto .75rem .75rem; opacity: 0; transition: opacity .2s; }
+  .split span { color: var(--ink); background: #000c; padding: .15rem .45rem; font: .82rem/1.6 var(--sans); }
+  :global(a:is(:hover,:focus-visible)) .split div { opacity: 1; }
+  @container (max-width: 20rem) {
+    .split div { display: none; }
+    .tiles rect, .tiles g path { stroke-width: .75; }
+  }
+</style>

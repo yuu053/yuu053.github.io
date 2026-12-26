@@ -1,19 +1,93 @@
 ---
 import { sitePath } from "../lib/site";
+
 interface Props {
   title: string; unit: string; max: number; series: string[];
-  rows: {label: string; values: number[]}[]; conditions: string; source: string;
+  rows: { label: string; values: number[] }[]; conditions: string; source: string;
 }
 const { title, unit, max, series, rows, conditions, source } = Astro.props;
-const colors = ["#3c5c51","#7a935c","#d4dca1","#b17a53"];
-if (series.length > colors.length || max <= 0 || rows.some(row => row.values.length !== series.length || row.values.some(value => !Number.isFinite(value) || value < 0) || row.values.reduce((a,b) => a+b,0) > max)) {
+const colors = ["#9daac3", "var(--after)", "var(--before)", "#e89b68"];
+if (series.length > colors.length || max <= 0 || rows.some(row =>
+  row.values.length !== series.length || row.values.some(value => !Number.isFinite(value) || value < 0)
+  || row.values.reduce((a,b) => a+b,0) > max)) {
   throw new Error(`積み上げグラフの系列と軸を確認してください: ${title}`);
 }
+const parts = max === 1.5 ? 3 : 4;
+const ticks = Array.from({ length: parts + 1 }, (_, i) => i * max / parts);
 ---
-<figure class="stack"><figcaption><strong>{title}</strong></figcaption>
-  <ul role="list" class="legend">{series.map((name,i) => <li><i style={`background:${colors[i]}`}></i>{name}</li>)}</ul>
-  {rows.map(row => <div class="stack-row"><b>{row.label}</b><div class="track" aria-hidden="true">{row.values.map((value,i) => <i style={`width:${100*value/max}%;background:${colors[i]}`}></i>)}</div>
-  <small>{series.map((name,i) => `${name} ${row.values[i].toFixed(3)}`).join(" / ")} {unit}</small></div>)}
-  <div class="scale">軸　0 ～ {max} {unit}</div><p class="figure-note">{conditions} · <a href={sitePath(source)}>元データ CSV</a></p>
+<figure class="stack">
+  <figcaption><strong>{title}</strong> <span>（{unit}）</span></figcaption>
+  <div class="legend" role="group" aria-label="区間を選んで比較">
+    <button type="button" aria-pressed="true" hidden>すべて</button>
+    {series.map((name,i) => (
+      <button type="button" aria-pressed="false" disabled><i style={`background:${colors[i]}`}></i>{name}</button>
+    ))}
+  </div>
+  {rows.map(row => (
+    <div class="stack-row">
+      <b>{row.label}</b>
+      <div class="track" aria-hidden="true">
+        {row.values.map((value,i) => <i style={`width:${100 * value / max}%;background:${colors[i]}`}></i>)}
+      </div>
+      <div class="values">
+        {series.map((name,i) => <span><i style={`background:${colors[i]}`}></i><span class="sr-only">{name}</span>{row.values[i].toFixed(3)}</span>)}
+      </div>
+    </div>
+  ))}
+  <div class="scale" aria-hidden="true">
+    <span>{unit}</span>
+    <div>{ticks.map(tick => <i style={`left:${100*tick/max}%`}>{tick}</i>)}</div>
+  </div>
+  <p class="figure-note">{conditions} <a href={sitePath(source)} download>元データ CSV</a></p>
 </figure>
-<style>.stack{padding:1rem;background:var(--white);border:1px solid var(--rule)}.legend{display:flex;flex-wrap:wrap;gap:.85rem;list-style:none;padding:0;font-size:.82rem;margin:.45rem 0}.legend i{display:inline-block;width:.75rem;height:.75rem;margin-right:.3rem;border:1px solid #626f60}.stack-row{display:grid;grid-template-columns:4.1rem 1fr;align-items:center;gap:.1rem .8rem;margin:.7rem 0}.stack-row b,.scale{font:.85rem var(--mono)}.stack-row small{grid-column:2;color:var(--secondary);line-height:1.55}.track{display:flex;height:.85rem;background:var(--tint)}.scale{text-align:right;margin:.5rem 0}</style>
+<script>
+  for (const chart of document.querySelectorAll(".stack")) {
+    const keys = chart.querySelectorAll<HTMLButtonElement>("button");
+    keys.forEach((key, index) => {
+      key.disabled = false;
+      key.hidden = false;
+      key.addEventListener("click", () => {
+        keys.forEach((item, i) => item.setAttribute("aria-pressed", String(i === index)));
+        for (const group of chart.querySelectorAll(".track, .values")) {
+          Array.from(group.children).forEach((part, i) => {
+            part.toggleAttribute("hidden", index !== 0 && index !== i + 1);
+          });
+        }
+      });
+    });
+  }
+</script>
+<style>
+  .stack { container-type: inline-size; }
+  figcaption span { color: var(--secondary); font-size: .94em; }
+  .legend { display: flex; gap: .45rem; flex-wrap: wrap; margin: .9rem 0 1.15rem; }
+  button {
+    display: flex; align-items: center; justify-content: center; gap: .45em;
+    min-height: 2.65rem; padding: .25rem .9rem; font-size: .93rem;
+    background: transparent; border: 1px solid var(--line); border-radius: .35rem;
+  }
+  button:enabled:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: var(--tint); box-shadow: inset 0 -2px var(--accent); }
+  button i, .values i { display: inline-block; width: .78em; height: .78em; border-radius: .12em; }
+  .stack-row, .scale { display: grid; grid-template-columns: 4rem minmax(0,1fr); align-items: center; gap: .38rem 1.2rem; margin: 1.25rem 1.2rem 0 0; }
+  .stack-row b { font: 600 1rem/1.4 var(--sans); color: var(--ink); }
+  .track { display: flex; height: 1.35rem; background: var(--tint); border-radius: .15rem; overflow: hidden; }
+  .values { grid-column: 2; display: flex; flex-wrap: wrap; gap: .4em 1.35em; font: .95rem/1.4 var(--sans); }
+  .values > span { display: inline-flex; align-items: center; gap: .4em; }
+  .scale { color: var(--secondary); font: .87rem var(--sans); margin-block: 1rem; align-items: end; }
+  .scale div { position: relative; border-top: 1px solid var(--line); height: 1.75rem; }
+  .scale i { position: absolute; transform: translateX(-50%); font-style: normal; }
+  .scale i::before { content: ""; display: block; width: 1px; height: .32rem; margin: 0 auto .35rem; background: var(--secondary); }
+  a { display: inline-flex; align-items: center; gap: .2rem; margin-left: .2em; text-decoration: none; }
+  @container (max-width: 29rem) {
+    .legend { gap: .3rem; }
+    button { padding-inline: .5em; font-size: .85rem; gap: .3em; flex: auto; }
+    .stack-row, .scale { column-gap: .5rem; grid-template-columns: 3.55rem minmax(0,1fr); margin-right: .9rem; }
+    .stack-row b { font-size: .89rem; }
+    .values { font-size: .85rem; gap: .35em 1em; }
+  }
+  @container (max-width: 20rem) {
+    .legend { display: grid; grid-template-columns: 1fr 1fr; }
+    .values { font-size: .81rem; column-gap: .72em; }
+  }
+</style>

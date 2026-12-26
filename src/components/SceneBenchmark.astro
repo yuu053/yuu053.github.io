@@ -1,0 +1,167 @@
+---
+import { comparisons } from "../lib/scene-times";
+import { sitePath } from "../lib/site";
+
+const scenes = [...new Set(comparisons.map(c => c.name))];
+const methods = [...new Set(comparisons.map(c => c.method))];
+const methodName = (method: string) => method === "Off" ? "AOなし" : method;
+const ticks = [0, 3, 6, 9, 12];
+const scale = ticks[ticks.length - 1];
+if (comparisons.some(c => c.rows.some(row => [row.before, row.after].some(time => time < 0 || time > scale)))) {
+  throw new Error("シーンの比較グラフの範囲を確認してください");
+}
+---
+<section class="spread benchmark" aria-labelledby="data-title">
+  <div class="description">
+    <h2 class="section-title" id="data-title">SyfEngine の描画改善</h2>
+    <div class="results" aria-live="polite" aria-atomic="true">
+      {comparisons.map(({ name, method, saving }, i) =>
+        <p data-summary hidden={i !== 0}>
+          <strong>{saving.toFixed(1)}<small>%</small></strong> 短縮
+          <span>{name} での<span class="metric">シーン全体の GPU 時間</span><span class="sr-only">（{methodName(method)}）</span></span>
+        </p>
+      )}
+    </div>
+    <p class="spec">RX 7700 XT <span>/</span> 1920 × 1080</p>
+    <div class="more">
+      <details>
+        <summary>計測方法</summary>
+        <p>2026年11月29日、深度描画、照明、CORTAO の実装を変え、視点を固定して計測しました。各走行で最初の20フレームを除き、残り76フレームの中央値を取り、5走行の中央値で比較しています。</p>
+        <p>シーン全体にはエディターの UI や提示待ちを含みません。下の2項目は処理の一部で、区間ごとに集計しています。</p>
+      </details>
+      <a class="ink-link" href={sitePath("articles/ao-pass-budget/#scenes")}>実装と検証結果</a>
+    </div>
+  </div>
+  <figure>
+    <div class="controls" hidden>
+      <label>シーン<select id="scene">{scenes.map(scene => <option>{scene}</option>)}</select></label>
+      <label>AO 方式<select id="method">{methods.map(method => <option value={method}>{methodName(method)}</option>)}</select></label>
+    </div>
+    <noscript>Sponza / CORTAO</noscript>
+    <figcaption><span>変更前</span><span>変更後</span><a href={sitePath("assets/sponza-bistro/runs.csv")} download>走行別 CSV</a><a href={sitePath("assets/sponza-bistro/frames.csv")} download>フレーム別 CSV</a></figcaption>
+    <div class="bars" aria-live="polite" aria-atomic="true">
+      {comparisons.map(({name, method, rows}, index) => <div class="series" data-scene={name} data-method={method} hidden={index > 0}>
+        <p class="sr-only">{name} / {methodName(method)}</p>
+        {rows.map(({label,before,after}) => <div class="pair">
+          <strong>{label}</strong>
+          <div>{[before, after].map((time, i) => <div class="value" style={`--ratio:${time / scale}`}>
+            <span class="sr-only">{i ? "変更後" : "変更前"}</span>
+            <i></i><span>{time.toFixed(3)} ms</span>
+          </div>)}</div>
+        </div>)}
+      </div>)}
+      <div class="scale" aria-hidden="true">{ticks.map(tick => <span style={`left:${100 * tick / scale}%`}><i>{tick} ms</i></span>)}</div>
+    </div>
+  </figure>
+</section>
+<script>
+  const scene = document.querySelector<HTMLSelectElement>("#scene")!;
+  const method = document.querySelector<HTMLSelectElement>("#method")!;
+  const series = Array.from(document.querySelectorAll<HTMLElement>(".benchmark .series"));
+  const summaries = document.querySelectorAll<HTMLElement>(".benchmark [data-summary]");
+  let lastMethod = method.value;
+  function update() {
+    const options = series.filter(item => item.dataset.scene === scene.value);
+    method.disabled = options.length === 1;
+    method.value = method.disabled ? options[0].dataset.method! : lastMethod;
+    series.forEach((item, index) => {
+      const hidden = item.dataset.scene !== scene.value || item.dataset.method !== method.value;
+      item.hidden = hidden;
+      summaries[index].hidden = hidden;
+    });
+  }
+  scene.addEventListener("change", update);
+  method.addEventListener("change", () => { lastMethod = method.value; update(); });
+  document.querySelector<HTMLElement>(".benchmark .controls")!.hidden = false;
+  update();
+</script>
+<style>
+  .benchmark { container-type: inline-size; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); align-items: center; gap: 4%; padding-block: clamp(2rem,3vw,3rem); }
+  .metric { display: inline-block; }
+  .section-title { display: block; font-size: clamp(1.45rem,2.35vw,2.25rem); word-break: keep-all; }
+  .results p { font-weight: 600; color: var(--ink); font-size: clamp(1.25rem,2vw,2rem); line-height: 1.35; }
+  .results strong { color: var(--accent); font: 700 clamp(3.6rem,6.15vw,5.9rem)/1.1 var(--sans); letter-spacing: -.045em; margin-right: .06em; }
+  .results small { font-size: .92em; margin-left: .03em; }
+  .results { margin-block: clamp(1rem,2vw,1.9rem) .6rem; }
+  .results p > span { display: block; font-size: clamp(1rem,1.38vw,1.3rem); font-weight: 500; margin-top: .5rem; word-break: auto-phrase; text-wrap: balance; }
+  .spec { font: clamp(.86rem,1.1vw,1rem)/1.6 var(--sans); color: var(--secondary); }
+  .spec span { color: #74849a; padding-inline: .5em; }
+  .more { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.7rem; margin-top: 1.4rem; }
+  .more, .ink-link { font-size: clamp(1rem,1.32vw,1.3rem); }
+  summary { display: flex; width: fit-content; align-items: center; color: var(--accent); font-weight: 550; min-height: 2.75rem; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, details[open] summary { text-decoration: underline; text-underline-offset: .28em; }
+  details p { color: var(--secondary); font-size: 1rem; line-height: 1.85; margin: .35rem 0 .7rem; }
+  figure { align-self: start; }
+  .controls, label, figcaption, figcaption span, figcaption a { display: flex; align-items: center; }
+  .controls { gap: .9rem 2.25rem; }
+  label { flex: 1; gap: .9rem; line-height: 1.45; white-space: nowrap; font-size: clamp(1rem,1.24vw,1.2rem); }
+  select { padding: .42rem .85rem; min-width: 0; width: 100%; background-color: var(--paper); border-color: #758194; }
+  select:disabled { opacity: .75; }
+  figcaption { gap: 1.5rem; margin: 1.15rem 0 1rem; color: var(--body); font-size: clamp(.86rem,1.14vw,1rem); }
+  figcaption a { color: var(--accent); text-decoration: none; padding-block: .3em; }
+  figcaption a:first-of-type { margin-left: auto; }
+  figcaption a:hover { text-decoration: underline; }
+  figcaption span::before { content: ""; height: .42rem; width: 1.75rem; margin-right: .65rem; border-radius: .2rem; }
+  .bars { --left: 6.2em; --right: 5.2em; position: relative; isolation: isolate; font-size: clamp(.94rem, 1.27vw, 1.17rem); margin-bottom: 2.25rem; }
+  .pair { display: grid; grid-template-columns: var(--left) minmax(0,1fr); align-items: center; padding-block: .85em; }
+  .pair strong { font-weight: 600; color: var(--ink); }
+  .value { display: grid; align-items: center; grid-template-columns: calc((100% - var(--right)) * var(--ratio)) 1fr; color: var(--ink); gap: .65em; white-space: nowrap; }
+  .value span { font: .94em/1.35 var(--sans); }
+  .value + .value { margin-top: .37em; }
+  .value i { height: 1.08em; border-radius: 0 .2em .2em 0; }
+  .value:first-child i, figcaption span:first-child::before { background: var(--before); }
+  .value:last-child i, figcaption span:nth-child(2)::before { background: var(--after); }
+  .scale { display: flex; position: absolute; inset: 0 var(--right) 0 var(--left); z-index: -1; border-block-end: 1px solid #718096; }
+  .scale span { position: absolute; height: 100%; border-left: 1px dashed var(--line); font-size: .83em; }
+  .scale i { position: absolute; top: 100%; transform: translateX(-50%); padding-top: .7em; white-space: nowrap; font: 1em var(--sans); color: var(--secondary); }
+  .scale span:first-child { border-left: 1px solid #8f9aaa; }
+  @media (max-width: 68rem) {
+    .controls { gap: .8rem; }
+    label { gap: .7rem; font-size: .94rem; }
+    select { padding-inline: .5rem; }
+    .more { gap: .45rem 1rem; }
+  }
+  @media (max-width: 54rem) {
+    .benchmark { grid-template-columns: 100%; gap: 1.7rem; }
+    .section-title { display: flex; font-size: clamp(1.3rem,5vw,1.55rem); }
+    .results { margin-block: .9rem .4rem; }
+    .results strong { font-size: 4rem; }
+    .more { margin-top: .6rem; gap: .4rem 1.25rem; }
+  }
+  @media (40rem < width <= 54rem) {
+    .description { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.75fr); column-gap: 1.25rem; }
+    .more { grid-row: 1 / 4; grid-column: 2; flex-direction: column; align-items: flex-start; align-self: center; margin: 0; }
+  }
+  @media (max-width: 40rem) {
+    .controls { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: .8rem; }
+    label { display: grid; gap: .3rem; font-size: .86rem; }
+    select { width: 100%; min-width: 0; font-size: 1rem; padding-inline: .35rem; }
+    .bars { --left: 5.4em; --right: 5.35em; font-size: .87rem; }
+    .value { gap: .4em; }
+    .value i { height: .95em; }
+    .scale span { font-size: .84em; }
+    figcaption { gap: .85rem; font-size: .81rem; margin-block: .9rem .35rem; }
+    figcaption span::before { width: 1.2rem; margin-right: .38rem; }
+  }
+  @media (max-width: 26rem) {
+    figcaption { display: grid; grid-template-columns: auto auto; justify-content: start; gap: .1rem 1.2rem; font-size: .88rem; line-height: 1.6; }
+    figcaption a:first-of-type { margin-left: 0; }
+  }
+  @media (max-width: 22rem) {
+    .controls { grid-template-columns: 1fr; }
+    label { grid-template-columns: 4.6rem minmax(0,1fr); }
+    .scale span:nth-child(even) { display: none; }
+    .bars { --left: 5.6em; font-size: .83rem; }
+    .more, .ink-link { font-size: .84rem; }
+  }
+  @container (max-width: 16.5rem) {
+    .results strong { font-size: min(4rem, 23cqw); }
+    .controls label { grid-template-columns: 100%; }
+    figcaption a { grid-column: 1 / -1; }
+    .bars { --left: 0em; --right: 5.8em; }
+    .pair { grid-template-columns: 100%; gap: .4em; }
+    .pair strong { background: var(--paper); }
+    .scale span:first-child i { transform: none; }
+  }
+</style>

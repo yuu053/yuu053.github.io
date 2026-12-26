@@ -1,14 +1,18 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 
 export const navigation = [
-  { path: "", label: "Home" },
-  { path: "projects/", label: "Projects" },
-  { path: "optimization/", label: "Optimization" },
-  { path: "research/", label: "Research" },
-  { path: "comparison/", label: "Comparison" },
-  { path: "articles/", label: "Articles" },
-  { path: "about/", label: "About" },
+  { path: "projects/", id: "Projects", label: "制作物" },
+  { path: "articles/", id: "Articles", label: "技術記事" },
+  { path: "about/", id: "About", label: "プロフィール" },
+  { path: "search/", id: "Search", label: "検索" },
 ] as const;
+
+export const categoryNames = {
+  Optimization: "最適化",
+  Research: "描画の仕組み",
+  Comparison: "手法の比較",
+  Articles: "技術解説",
+} as const;
 
 export type Entry = CollectionEntry<"entries">;
 export function sitePath(path = "") {

@@ -1,21 +1,23 @@
-# yuu053 Graphics Lab
+# yuu053 のポートフォリオ
 
-ゲームエンジン、グラフィックス、開発者向けツールの日本語研究ノートです。Astro、strict TypeScript、Markdown / MDXからGitHub Pages用の静的サイトを生成します。技術記事から計測条件、原寸画像、CSV、関連する制作物をたどれます。
+ゲームプログラマ yuu053 の制作物と技術記事をまとめたポートフォリオです。SyfEngine と ModelQA の実画面、担当した実装、検証結果を掲載しています。Astro、strict TypeScript、Markdown / MDX から GitHub Pages 用の静的サイトを生成します。背景は全ページで `#000000` に統一しています。
 
 ## ページ
 
 | パス | 内容 |
 | --- | --- |
-| `/` | レンダリング展示、実測グラフ、代表プロジェクト、最新記事 |
+| `/` | 自己紹介、代表作と担当内容、描画改善の実測結果、技術記事 |
 | `/projects/` | SyfEngineとModelQAの一覧 |
-| `/projects/syfengine/`、`/projects/syfengine/ao/` | 描画基盤の概要、Sponzaの画像比較と実測記録 |
+| `/projects/syfengine/`、`/projects/syfengine/ao/` | 実装内容と成果、動作動画、フレーム別 GPU 時間、Sponza の画像比較 |
 | `/articles/syfengine-frame/`、`/articles/cortao/` | Playerの描画パイプライン、RenderGraphとJobSystem、CORTAOのHLSLと変更前後の検証 |
+| `/articles/depth-wave/`、`/articles/ao-pass-budget/` | 可視性ビットの集約、シーン別の処理時間 |
+| `/articles/gtao-tiles/`、`/articles/bistro-play/` | GTAOの共有メモリ、エディターでの提示待ち |
 | `/projects/modelqa/` | ModelQAの機能、対応環境、使用技術、配布への導線 |
 | `/projects/modelqa/download/` | バージョン選択、配布ファイル、公開日、変更履歴 |
 | `/optimization/`、`/research/`、`/comparison/` | カテゴリ別の技術記事 |
 | `/articles/` | 全記事、キーワード・カテゴリ・タグでの絞り込み |
 | `/search/` | Pagefindによる日本語のサイト内全文検索 |
-| `/about/` | プロフィール、専門分野、制作方針、基準検証環境 |
+| `/about/` | プロフィール、開発分野と使用技術、関連する実装例、計測環境 |
 
 ## ローカルで開く
 
@@ -41,8 +43,9 @@ npm run preview
 
 ```yaml
 ---
-title: 計測ノートの表題
+title: 技術記事の表題
 summary: 何を、どの条件で調べるか。
+abstract: 対象の版、実装上の変更、観測結果と適用範囲。
 category: Research
 tags: [GPU計測]
 published: 2026-11-30
@@ -51,6 +54,7 @@ technologies: [Direct3D 12]
 ---
 ```
 
+- 一覧には `summary`、記事の要旨には `abstract` を使います。要旨を省略した場合は `summary` を表示します。本文の第2レベルの見出しから節番号と目次を生成します。
 - `category` は `Research`、`Optimization`、`Comparison`、`Articles` から選びます。別のカテゴリからも読める実験は `alsoIn: [Comparison]` のように指定します。本文のURLは一つです。
 - `status` は「実測」「設計記録」「技術解説」「検証中」「サンプル」から選びます。計算例や説明用データには図のそばにもその旨を書きます。
 - `updated`、`thumbnail: { file, alt }`、`related: [記事ID]`、`github`、`references: [{ title, url }]` を追加できます。画像名は `public/assets/` からの相対パスです。既存URLを引き継ぐ記事のみ `permalink` を指定します。内部リンクは `sitePath()` で公開先のベースパスを付けます。
@@ -58,15 +62,19 @@ technologies: [Direct3D 12]
 
 ### 図表とメディア
 
+SyfEngine の制作詳細にある `FramePlot` は `sponza-bistro/frames.csv` からSponzaの4方式、各5組の変更前後を抽出します。トップの `SceneBenchmark` と記事の比較表は `src/lib/scene-times.ts` を共有し、`sponza-bistro/runs.csv` から算出します。シーンの時間にはUIや提示待ちを含めません。
+
+`public/assets/syfengine/` の `gtao-*.csv` は2026年11月30日の検証版 `0c211e71` のタイル寸法、精度、共有方法の比較です。`bistro-play.csv` は12月2日の検証版 `addf1a49` のBistro全景20走行から公開用の数値を抜粋しました。`BistroComparison` と記事の表には `src/lib/bistro.ts` で集計した同じ値を使います。看板だけを使った照明実験とは分けて集計します。
+
 | 用途 | 実装と掲載例 |
 | --- | --- |
 | 実測グラフ | `BenchmarkChart` はゼロ起点の棒、`PointPlot` は折れ線・散布図・ヒストグラム、`StackedBars` はパス内訳、`Heatmap` は値を併記した行列。入力例は `ao-pass-budget.mdx` と `AoDistributions.astro`。 |
-| 計測・比較 | `HardwareSpec` と `ComparisonTable`。表が中心の記事にはMarkdown表も使えます。 |
+| 計測・比較 | `HardwareSpec` と `ComparisonTable`。横長の計測表には `MeasurementTable` を使い、スクロール中も項目名を表示します。 |
 | 画像・動画 | `ImageComparison` はキーボード対応の境界スライダー、原寸リンク、JS無効時の並列画像を提供します。`VideoPlayer` はネイティブ再生コントロールとWebVTT字幕に対応します。 |
 | 処理と依存関係 | `ArchitectureDiagram` は工程と入力元をつなぎます。`Timeline` は共通の時間軸上の区間を表示します。例はModelQAの設計記録とGPUタイムスタンプの記事。 |
 | 数式・コード | MDXのMathMLと、言語名付きコードフェンスをビルド時に処理するShikiを使用。例は `gpu-timestamps.mdx`。 |
 
-Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です。GPUはRadeon RX 7700 XT。各回の代表値はウォームアップ後の76フレームの中央値で、方式の代表値には5回の中央値の中央値を使います。RTX 4050 Laptopを用いる基準構成はAboutに記載しています。
+Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です。GPUはRadeon RX 7700 XT。各回の代表値はウォームアップ後の76フレームの中央値で、方式の代表値には5回の中央値の中央値を使います。RTX 4050 Laptop を使う今後の検証環境はプロフィールに記載しています。
 
 同じフォルダーの `eight-runs.csv` は別に実施した8回の方式比較、`cortao-revisions.csv` はCORTAOのシェーダー変更前後の記録です。GTAOの輪郭を検証したPNGと評価範囲のマスクは `gtao-halo-samples.zip` に収録しました。SponzaとBistroの50走行は `public/assets/sponza-bistro/`、エディターでのカメラ移動は `public/assets/syfengine/editor-camera-runs.csv` にあります。各記事の集計は実験ごとの実行条件に合わせています。
 
@@ -93,9 +101,9 @@ Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です
 
 ## 製品を追加する
 
-1. `src/data.mjs` の `products` に固有の `slug` と、確認できた概要、技術、対応環境、機能を登録します。GitHubリポジトリは `owner/repository` 形式です。製品画像があれば `public/assets/` に置き、`image` にファイル名、代替テキスト、キャプション、サイズを設定します。
+1. `src/data.mjs` の `products` に固有の `slug` と、担当内容、技術、対応環境、機能を登録します。トップと制作物一覧には `summary`、詳細には `description` を表示します。GitHubリポジトリは `owner/repository` 形式です。製品画像があれば `public/assets/` に置き、`image` にファイル名、代替テキスト、キャプション、サイズを設定します。
 2. 配布がある場合は `downloads.packages` に対象ファイル名の正規表現（フラグは `g` や `y` を使わない）と対応環境を登録します。配布がない場合は `downloads` を省略します。リポジトリが未確定なら `repository: null` にできます。
-3. `npm run build` を実行するとHome、Projects、製品詳細、および設定されたダウンロードページが生成されます。
+3. 制作物名を記事の `tags` に加えると、本文の末尾から制作詳細へ移動できます。`npm run build` を実行するとトップ、制作物一覧、製品詳細、および設定されたダウンロードページが生成されます。
 
 プロフィールとGitHubプロフィールリンクは同じファイルの `profile` で更新します。ModelQAの技術と機能は開発元のREADMEに基づいています。製品の主画像はModelQA 2.2のアニメーション画面です。検査手順にはマテリアル画面の開発検証キャプチャ（`out/validator-ui-smoke/ui-diagnostics/dpi-96.bmp`）も使っています。公開配布リポジトリにはソース一式やModelQA本体のOSSライセンス表記が確認できないため、製品ページでOSSライセンスは断定していません。
 
@@ -113,7 +121,7 @@ Sponzaの元計測は `public/assets/sponza-ao/runs.csv` と `frames.csv` です
 
 - `src/pages/`、`src/layouts/` — 静的ルート、ナビゲーション、メタ情報、記事レイアウト
 - `src/content.config.ts`、`src/content/entries/` — 型付きメタデータと記事本文
-- `src/components/`、`src/lib/ao.ts` — MDXで使う図表とCSV集計
+- `src/components/`、`src/lib/` — MDXで使う図表とCSV集計
 - `build.mjs` — Astroビルド、配布情報、sitemap、Pagefind索引の生成
 - `src/data.mjs` — プロフィールと製品データ
 - `src/releases.mjs` — GitHub APIの取得と配布物の選別

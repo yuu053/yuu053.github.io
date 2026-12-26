@@ -1,14 +1,16 @@
 ---
-title: SyfEngineのCORTAO実装をHLSLで追う
-summary: Sponzaで深度と法線を先に用意すると、CORTAOのGPU時間は1.739 msから1.132 msに短縮しました。16本のレイで鉢の接地影を求めるコードと、精度を落とした箇所の画像差分を掲載しています。
-category: Research
-alsoIn: [Optimization]
+title: CORTAO の深度と法線を一度に読む
+summary: 法線の再計算を減らし、AO全体を1.739 msから1.132 msに短縮した。精度を下げた影響を画像差分で追う。
+abstract: SyfEngineのCORTAOに準備パスを追加し、近傍の深度と法線を1回の読み出しで取得できるようにした。本体とフィルターも合わせて変更し、SponzaでAOのGPU時間を34.9%短縮した。深度と法線を量子化した結果、回廊の97.78%の画素ではRGBの各成分差が2階調以内に収まったが、局所的には最大176階調の差が残った。
+category: Optimization
+alsoIn: [Research]
 published: 2026-11-30
+updated: 2026-12-13
 status: 実測
 tags: [SyfEngine, CORTAO, 環境遮蔽, GPU計測, HLSL]
 technologies: [Direct3D 12, HLSL, GPUタイムスタンプ]
 thumbnail: { file: sponza-ao/cortao-960.webp, alt: CORTAOで柱と植木鉢に接触影が付いたSponzaの回廊 }
-related: [sponza-ao, ao-pass-budget, syfengine-frame]
+related: [gtao-tiles, sponza-ao, ao-pass-budget, syfengine-frame]
 references:
   - { title: Daniel IshedenによるCORTAOの参照実装・Mainパス（固定リビジョン）, url: 'https://github.com/theagentd/CORTAO/blob/420b168d88dd6f9276077ba62f3711cac9d7b46c/src/shaders/CORTAOMainPass.h' }
   - { title: SyfEngineで使用した遮蔽判定テーブル（CORTAO v1.0.3）, url: 'https://github.com/theagentd/CORTAO/blob/420b168d88dd6f9276077ba62f3711cac9d7b46c/tables/occluder/24x24x16x16_R16_UINT.bin' }
@@ -22,9 +24,9 @@ import ComparisonTable from "../../components/ComparisonTable.astro";
 import StackedBars from "../../components/StackedBars.astro";
 import { sitePath } from "../../lib/site";
 
-## 準備パスを加えた利点と画質への影響
+## 法線をどの段階で求めるか
 
-Radeon RX 7700 XT・1920 × 1080では、準備パスを1つ増やしても、本体とフィルターの計算が減り、**AO全体のGPU時間が34.9%短くなりました**。代わりに、周囲の面の向きと深度を限られたビット数に丸めています。回廊の97.78%の画素では修正前後のRGB各成分の差が2階調以内でしたが、最大で176階調変わった箇所もありました。
+鉢の縁に沿った隣り合う画素から周囲を調べると、同じ床の点が何度も遮蔽物の候補になります。旧版の本体は、そのたびに周辺の深度を読んで面の向きを復元していました。そこで候補を探す前に全画素の法線を一度ずつ求め、探索とフィルターで節約できる時間が、中間画像の読み書きにかかる時間を上回るか検証しました。
 
 <ComparisonTable caption="SyfEngineでCORTAOを使うときの判断材料"
   columns={["観点", "メリット", "デメリット・制約"]}
@@ -137,4 +139,7 @@ RX 7700 XT（ドライバー32.0.32029.2010）、Direct3D 12、1080p、露出−
 
 回廊の切り出し部分の平均差は0.132階調です。深度と法線を丸めると、円の境界でレイが1本入るか外れるかが変わり、フィルターの重みも変化します。全体平均と局所最大の開きは、同条件の差分を拡大して見る理由になります。ここで比較したのは修正前の画像との近さです。三角形をレイトレースした基準画像との誤差や、カメラ移動時のノイズについては、この静止画から結論を出せません。
 
-<p><a href={sitePath("assets/sponza-ao/cortao-image-differences.json")} download>4条件の画像差分統計（JSON）</a>　<a href={sitePath("projects/syfengine/ao/#contact")}>SSAO・GTAOと同じ鉢の陰影を見比べる</a></p>
+<p class="sources">
+  <a href={sitePath("assets/sponza-ao/cortao-image-differences.json")} download>4条件の画像差分統計（JSON）</a>
+  <a href={sitePath("projects/syfengine/ao/#contact")}>SSAO・GTAOと同じ鉢の陰影を見比べる</a>
+</p>

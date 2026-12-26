@@ -1,11 +1,76 @@
 ---
 import { sitePath } from "../lib/site";
-interface Props { title:string; unit:string; duration:number; intervals:{lane:string; task:string; start:number; end:number}[]; note:string; source:string }
+
+interface Props {
+  title: string; unit: string; duration: number;
+  intervals: { lane: string; task: string; start: number; end: number }[];
+  note: string; source: string;
+}
 const { title, unit, duration, intervals, note, source } = Astro.props;
-if (duration <= 0 || intervals.some(i => i.start < 0 || i.end <= i.start || i.end > duration)) throw new Error(`タイムラインの区間が不正です: ${title}`);
+if (duration <= 0 || intervals.some(i => i.start < 0 || i.end <= i.start || i.end > duration)) {
+  throw new Error(`タイムラインの区間が不正です: ${title}`);
+}
+const ticks = Array.from({ length: 5 }, (_, i) => i * duration / 4);
+const position = (start: number, end: number) => `left:${100 * start / duration}%;width:${100 * (end - start) / duration}%`;
+// 同時実行中のキューが2本以上ある区間を、一度ずつ数える。
+const times = [...new Set(intervals.flatMap(i => [i.start, i.end]))].sort((a,b) => a-b);
+const overlaps = times.slice(1).map((end,i) => ({ start: times[i], end })).filter(({ start, end }) =>
+  intervals.filter(i => i.start <= start && i.end >= end).length > 1);
+const simultaneous = overlaps.reduce((total, i) => total + i.end - i.start, 0);
 ---
-<figure class="timeline"><figcaption><strong>{title}</strong></figcaption>
-  {intervals.map(i => <div class="interval"><b>{i.lane}</b><div class="track" aria-hidden="true"><i style={`left:${100*i.start/duration}%;width:${100*(i.end-i.start)/duration}%`}></i></div><span>{i.task} · {i.start} ～ {i.end} {unit}</span></div>)}
-  <p class="scale">共通時刻　0 ～ {duration} {unit}</p><p class="figure-note">{note} · <a href={sitePath(source)}>入力 JSON</a></p>
+<figure class="timeline">
+  <figcaption><strong>{title}</strong></figcaption>
+  <div class="schedule">
+    <div class="axis" aria-hidden="true">{ticks.map(t => <span>{t}{t === duration && " " + unit}</span>)}</div>
+    {intervals.map(({ lane, task, start, end }) => (
+      <div class="row">
+        <div class="label"><b>{lane}</b><span class="task">{task}</span><span class="range">{start} – {end} {unit}</span></div>
+        <div class="track" aria-hidden="true">
+          <i style={position(start, end)}></i>
+          {overlaps.filter(segment => segment.start >= start && segment.end <= end)
+            .map(segment => <i class="overlap" style={position(segment.start, segment.end)}></i>)}
+        </div>
+      </div>
+    ))}
+    {overlaps.length > 0 && <label>
+      <input type="checkbox" role="switch" checked />
+      重なる区間を強調 <b>{Number(simultaneous.toFixed(3))} {unit}</b>
+    </label>}
+  </div>
+  <p class="figure-note">{note} <a href={sitePath(source)} download>入力 JSON</a></p>
 </figure>
-<style>.timeline{padding:1rem;background:var(--white);border:1px solid var(--rule)}.interval{display:grid;grid-template-columns:6.6rem 1fr;align-items:center;gap:.1rem .65rem;margin:.65rem 0}.interval b,.scale{font:.85rem var(--mono)}.interval span{grid-column:2;font-size:.84rem;color:var(--secondary)}.track{position:relative;height:.75rem;background:var(--tint)}.track i{position:absolute;height:100%;background:#648741}.scale{text-align:right;margin:.5rem 0}</style>
+<style>
+  .timeline { container-type: inline-size; }
+  .schedule { margin-top: .85rem; color: var(--body); }
+  .axis, .label, label { display: flex; align-items: baseline; gap: .3rem .8rem; }
+  .axis { display: block; position: relative; height: 1.65rem; border-bottom: 1px solid var(--line); color: var(--secondary); font: .88rem var(--sans); }
+  .axis span { position: absolute; left: 0; }
+  .axis span:nth-child(2) { left: 25%; transform: translateX(-50%); }
+  .axis span:nth-child(3) { left: 50%; transform: translateX(-50%); }
+  .axis span:nth-child(4) { left: 75%; transform: translateX(-50%); }
+  .axis span:last-child { left: auto; right: 0; }
+  .row { padding-top: 1rem; }
+  .label { margin-bottom: .5rem; line-height: 1.5; color: var(--secondary); font-size: .9rem; }
+  .label b { font: 600 1rem var(--sans); color: var(--ink); }
+  .range { margin-left: auto; font: .95rem var(--sans); color: var(--body); }
+  .track { position: relative; height: 1.35rem; background-color: var(--tint); }
+  .track i { position: absolute; height: 100%; background: var(--after); }
+  .track::after {
+    content: ""; position: absolute; inset: 0; border-right: 1px solid #a1b7d36b;
+    background: repeating-linear-gradient(90deg,#a1b7d36b 0 1px,transparent 1px 25%);
+  }
+  .schedule:has(:checked) .overlap {
+    background: repeating-linear-gradient(-45deg, #0a778b 0 3px, transparent 3px 7px) var(--before);
+  }
+  label { margin-block: .8rem; align-items: center; min-height: 2.75rem; width: fit-content; font-size: .93rem; cursor: pointer; }
+  label b { font: 600 1.1em var(--sans); }
+  label:has(:checked) b { color: var(--before); }
+  a { display: inline-flex; align-items: center; gap: .25rem; text-decoration: none; margin-left: .25em; }
+  @container(max-width: 26rem) {
+    .label { font-size: .82rem; display: grid; grid-template-columns: 1fr auto; gap: .2rem .45rem; }
+    .task { grid-area: 2 / 1 / auto / -1; }
+    .label b, .range { font-size: .92rem; }
+    .track { height: 1.18rem; }
+    label { font-size: .87rem; gap: .55em; }
+  }
+</style>

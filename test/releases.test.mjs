@@ -99,7 +99,7 @@ test("正常な空一覧とAPI障害を区別する", async () => {
 });
 
 test("Astroの生成物はルートとプロジェクト公開先の両方で配布・記事・検索へ到達できる", async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), "graphics-lab-test-"));
+  const folder = await mkdtemp(join(tmpdir(), "portfolio-test-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const input = join(folder, "release-input.json");
   await writeFile(input, JSON.stringify({
@@ -121,6 +121,51 @@ test("Astroの生成物はルートとプロジェクト公開先の両方で配
     const study = await readFile(join(out, "projects/syfengine/ao/index.html"), "utf8");
     assert.ok(study.includes(`href="${path}assets/sponza-ao/frames.csv"`));
     assert.ok(study.includes('id="setup"'));
+    const home = await readFile(join(out, "index.html"), "utf8");
+    assert.ok(home.includes("<title>yuu053 のポートフォリオ</title>"));
+    assert.match(home, /<h1\b[^>]*>yuu053<\/h1>/);
+    for (const link of ["projects/syfengine/", "projects/modelqa/", route, "about/"]) {
+      assert.ok(home.includes(`href="${path}${link}"`));
+    }
+    for (const image of ["sponza-ao/viewport-1280.webp", "modelqa-preview.jpg"]) {
+      assert.ok(home.includes(`src="${path}assets/${image}"`));
+    }
+    for (const [, src] of home.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) {
+      assert.ok(src.startsWith(path), `画像のベースパスが違います: ${src}`);
+      await readFile(join(out, src.slice(path.length)));
+    }
+    assert.ok(home.includes('name="theme-color" content="#000000"'));
+    assert.ok(home.includes(`href="${path}optimization/"`));
+    assert.ok(home.includes(`href="${path}articles/ao-pass-budget/#scenes"`));
+    assert.ok(home.includes(`href="${path}assets/sponza-bistro/frames.csv"`));
+    assert.equal(home.match(/data-scene="/g)?.length, 5);
+    for (const ms of ["11.444", "7.724", "3.695", "0.309", "1.314", "1.317"]) {
+      assert.ok(home.includes(`${ms} ms`), `トップの比較表に ${ms} ms がありません`);
+    }
+    const engine = await readFile(join(out, "projects/syfengine/index.html"), "utf8");
+    for (const method of ["CORTAO", "GTAO", "SSAO", "Off"]) {
+      assert.ok(engine.includes(`data-plot="${method}"`));
+    }
+    assert.ok(engine.includes(`href="${path}assets/sponza-bistro/frames.csv"`));
+    const bistro = await readFile(join(out, "articles/bistro-play/index.html"), "utf8");
+    assert.equal(bistro.match(/name="bistro"/g)?.length, 3);
+    assert.ok(bistro.includes("38.71 FPS") && bistro.includes("91.00 FPS"));
+    const budget = await readFile(join(out, "articles/ao-pass-budget/index.html"), "utf8");
+    assert.ok(budget.includes('id="scenes"'));
+    const archive = await readFile(join(out, "optimization/index.html"), "utf8");
+    for (const [article, data] of [
+      ["depth-wave", "sponza-bistro/runs.csv"],
+      ["gtao-tiles", "syfengine/gtao-gpu-runs.csv"],
+      ["bistro-play", "syfengine/bistro-play.csv"],
+    ]) {
+      assert.ok(archive.includes(`href="${path}articles/${article}/"`));
+      const paper = await readFile(join(out, "articles", article, "index.html"), "utf8");
+      assert.ok(paper.includes(`href="${path}projects/syfengine/"`));
+      assert.ok(paper.includes('class="abstract"'));
+      assert.ok(paper.includes('aria-label="記事の目次"'));
+      assert.ok(paper.includes(`href="${path}assets/${data}"`));
+      await readFile(join(out, "assets", data));
+    }
     const sitemap = await readFile(join(out, "sitemap.xml"), "utf8");
     assert.ok(sitemap.includes(`<loc>${base}projects/syfengine/ao/</loc>`));
     assert.ok(sitemap.includes(`<loc>${base}articles/gpu-timestamps/</loc>`));

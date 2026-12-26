@@ -1,7 +1,12 @@
 ---
 import { getCollection, render } from "astro:content";
 import Layout from "../layouts/Layout.astro";
-import { dateLabel, entryPath, sitePath } from "../lib/site";
+import WaveWrites from "../components/WaveWrites.astro";
+import TileFootprint from "../components/TileFootprint.astro";
+import ContactDetail from "../components/ContactDetail.astro";
+import BistroComparison from "../components/BistroComparison.astro";
+import { projects } from "../lib/projects";
+import { categoryNames, dateLabel, entryPath, sitePath } from "../lib/site";
 
 export async function getStaticPaths() {
   const entries = await getCollection("entries");
@@ -17,41 +22,158 @@ export async function getStaticPaths() {
 }
 const { entry, related } = Astro.props;
 const { data } = entry;
+const project = projects.find(item => data.tags.includes(item.name));
 const { Content, headings } = await render(entry);
 const sections = headings.filter(heading => heading.depth === 2);
+const sources = data.references.length > 0 || !!data.github;
+const toc = [
+  ...sections,
+  ...(sources ? [{slug: "references", text: "参考資料"}] : []),
+  ...(related.length ? [{slug: "related", text: "関連記事"}] : []),
+];
 ---
-<Layout title={data.title} description={data.summary} active={data.category} article image={data.thumbnail}>
+<Layout title={data.title} description={data.summary} active="Articles" article image={data.thumbnail}>
   <article class="shell page reader">
-    <header class="article-header">
-      <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("articles/")}>記事一覧</a>{data.category !== "Articles" && <><span>/</span><a href={sitePath(data.category.toLowerCase() + "/")}>{data.category}</a></>}</nav>
-      <h1>{data.title}</h1><p class="lead">{data.summary}</p>
-      <div class="byline"><strong>yuu053</strong><span>{data.status}</span><time datetime={data.published.toISOString().slice(0,10)}>公開 {dateLabel(data.published)}</time>
-      {data.updated && <time datetime={data.updated.toISOString().slice(0,10)}>更新 {dateLabel(data.updated)}</time>}</div>
-      <ul class="tags" role="list">{data.tags.map(tag => <li><a href={sitePath("articles/") + "?tag=" + encodeURIComponent(tag)}>{tag}</a></li>)}</ul>
-    </header>
-    <div class="article-grid">
-      {sections.length > 0 && <aside class="toc" data-pagefind-ignore>
+    <nav class="breadcrumbs" aria-label="パンくずリスト" data-pagefind-ignore>
+      <a href={sitePath("articles/")}>技術記事</a><span>/</span>
+      {data.category === "Articles" ? categoryNames.Articles :
+        <a href={sitePath(data.category.toLowerCase() + "/")}>{categoryNames[data.category]}</a>}
+    </nav>
+    <div class="paper-grid">
+      <header class="article-header">
+        <h1 data-pagefind-meta="title">{data.title}</h1>
+        <div class="byline" data-pagefind-ignore>
+          <a rel="author" href={sitePath("about/")}>yuu053</a>
+          <time datetime={data.published.toISOString().slice(0,10)}>公開 {dateLabel(data.published)}</time>
+          {data.updated && <time datetime={data.updated.toISOString().slice(0,10)}>更新 {dateLabel(data.updated)}</time>}
+          <span>{data.status}</span>
+        </div>
+        <ul class="tags" role="list">{data.tags.map(tag => <li><a href={sitePath("articles/") + "?tag=" + encodeURIComponent(tag)}>{tag}</a></li>)}</ul>
+        {entry.id === "depth-wave" && <WaveWrites />}
+        {entry.id === "gtao-tiles" && <TileFootprint />}
+        {entry.id === "cortao" && <ContactDetail />}
+        {entry.id === "bistro-play" && <BistroComparison />}
+        <div class="abstract">
+          <h2 class="section-title">要旨</h2>
+          <p>{data.abstract ?? data.summary}</p>
+        </div>
+      </header>
+      {toc.length > 0 && <div class="toc" data-pagefind-ignore>
         <nav aria-label="記事の目次">
-          <h2>この記事の目次</h2>
-          <ol>{sections.map(section => <li><a href={"#" + section.slug}>{section.text}</a></li>)}</ol>
+          <h2>目次</h2>
+          <button type="button" aria-expanded="false" aria-controls="contents">目次<span class="toc-state">開く</span></button>
+          <ol id="contents">{toc.map((section,i) => <li class:list={{appendix:i === sections.length}}>
+            <a href={"#" + section.slug}>{i < sections.length && <i aria-hidden="true">{String(i+1).padStart(2,"0")}</i>}{section.text}</a>
+          </li>)}</ol>
         </nav>
-      </aside>}
-      <div class="prose"><Content />
-        {data.technologies.length > 0 && <p class="technology">使用技術　{data.technologies.join(" / ")}</p>}
-        {(data.references.length > 0 || data.github) && <section class="ending" id="references"><h2>参考資料</h2><ul>
-          {data.references.map(ref => <li><a href={ref.url}>{ref.title}</a></li>)}{data.github && <li><a href={data.github}>GitHubリポジトリ</a></li>}</ul></section>}
-        {related.length > 0 && <section class="ending" id="related"><h2>関連記事</h2><ul>{related.map(item => <li><a href={entryPath(item)}>{item.data.title}</a></li>)}</ul></section>}
+      </div>}
+      <div class="prose">
+        <Content />
+        {(project || data.technologies.length > 0) && <div class="technology">
+          {data.technologies.length > 0 && <p>使用技術　{data.technologies.join(" / ")}</p>}
+          {project && <a class="ink-link" href={sitePath(project.path)} data-pagefind-ignore>{project.name} の制作詳細</a>}
+        </div>}
+        {sources && <section class="ending" id="references">
+          <h2>参考資料</h2>
+          <ol>{data.references.map(ref => <li><a href={ref.url}>{ref.title}</a></li>)}
+          {data.github && <li><a href={data.github}>GitHubリポジトリ</a></li>}</ol>
+        </section>}
+        {related.length > 0 && <section class="ending" id="related" data-pagefind-ignore>
+          <h2>関連記事</h2>
+          <ul>{related.map(item => <li><a href={entryPath(item)}>{item.data.title}</a></li>)}</ul>
+        </section>}
       </div>
     </div>
   </article>
 </Layout>
+<script>
+  const anchors = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
+  const headings = anchors.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+  let previous = -1;
+  function highlight() {
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    // 末尾の短い節は、リンクをたどっても画面上端までスクロールできない。
+    const target = atEnd ? anchors.findIndex((link, i) =>
+      link.hash === location.hash && (headings[i]?.getBoundingClientRect().top ?? -1) >= 0
+    ) : -1;
+    const current = headings.findLastIndex(section => section && section.getBoundingClientRect().top <= 100);
+    const index = atEnd ? (target < 0 ? headings.length - 1 : target) : Math.max(0, current);
+    if (index === previous) return;
+    anchors[previous]?.removeAttribute("aria-current");
+    anchors[index]?.setAttribute("aria-current","location");
+    previous = index;
+  }
+  if (anchors.length) {
+    const toggle = document.querySelector<HTMLButtonElement>(".toc button")!;
+    toggle.closest("nav")!.classList.add("collapsible");
+    toggle.addEventListener("click", () => {
+      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+    });
+    highlight();
+    window.addEventListener("hashchange", highlight);
+    window.addEventListener("scroll", highlight, { passive: true });
+    window.addEventListener("resize", highlight);
+  }
+</script>
 <style>
-.reader{max-width:74rem}.article-header{padding-bottom:1.65rem;border-bottom:1px solid var(--rule)}
-.article-header h1{margin:.65rem 0 .8rem;max-width:26em;font-size:clamp(1.95rem,3.6vw,3.6rem);letter-spacing:-.045em}
-.article-header .lead{max-width:48rem}.byline{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin:1rem 0 .7rem;font-size:.86rem;color:var(--secondary)}
-.byline strong{color:var(--ink)}.tags a{color:inherit}.article-grid{display:grid;grid-template-columns:minmax(0,47rem) minmax(12rem,1fr);gap:clamp(2rem,5vw,5.6rem);align-items:start;padding-top:2rem}
-.article-grid>.prose{grid-column:1;grid-row:1}.prose>:global(h2:first-child){margin-top:0;border-top:0;padding-top:0}
-.toc{grid-column:2;grid-row:1;border-left:1px solid var(--rule);padding-left:1.15rem;position:sticky;top:1.8rem}.toc h2{font-size:1rem;margin:0 0 .6rem}.toc ol{padding-left:1.28rem;color:var(--secondary)}.toc li{margin:.35rem 0;font-size:.89rem}.toc a{color:var(--secondary)}
-.ending{border-top:1px solid var(--rule);padding-top:1.2rem;margin-top:2rem}.ending h2{font-size:1.25rem}.ending ul{padding-left:1.35rem;margin-top:.6rem}.technology{font-size:.9rem;color:var(--secondary)}
-@media(max-width:52.5rem){.article-grid{grid-template-columns:minmax(0,1fr);gap:1.2rem}.article-grid>.prose,.toc{grid-column:1;grid-row:auto}.toc{position:static}.toc ol{display:flex;gap:.25rem 1.55rem;flex-wrap:wrap}}
+  .reader { max-width: 82rem; padding-top: clamp(1.35rem, 2vw, 2rem); }
+  .reader .breadcrumbs { margin-bottom: .85rem; }
+  .paper-grid { display: grid; grid-template-columns: minmax(0, 54rem) minmax(15rem, 1fr); column-gap: clamp(2.2rem,4vw,4.3rem); align-items: start; }
+  .article-header h1 { font: 700 clamp(2rem,3.1vw,2.85rem)/1.38 var(--sans); letter-spacing: -.03em; text-wrap: balance; word-break: auto-phrase; }
+  .byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 1rem 0 .5rem; color: var(--secondary); font-size: .9rem; }
+  .byline a { color: var(--body); font: 1rem var(--sans); text-decoration: none; }
+  .byline time { font-family: var(--sans); }
+  .tags a { color: var(--accent); }
+  .tags a:hover { text-decoration: underline; }
+  .article-header > :global(figure) { margin-top: 1.35rem; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+  .article-header > :global(figure) + .abstract { margin-top: .85rem; }
+  .byline a:hover { color: var(--accent); }
+  .abstract { border-top: 1px solid var(--line); padding: 1.4rem 0 1.6rem; margin-top: 1.6rem; }
+  .abstract h2 { font-size: 1.5rem; margin-bottom: .65rem; }
+  .abstract p, .prose { font-size: clamp(1.03rem, 1.22vw, 1.1rem); letter-spacing: .012em; line-height: 1.95; }
+  .abstract p { text-wrap: pretty; }
+  .prose { grid-column: 1; counter-reset: chapter; }
+  .prose > :global(h2:first-child) { margin-top: 0; }
+  .prose > :global(h2) { display: flex; align-items: baseline; gap: .8em; }
+  .prose > :global(h2)::before { counter-increment: chapter; content: counter(chapter,decimal-leading-zero); color: var(--accent); font: 500 .96em var(--sans); flex-shrink: 0; }
+  .prose > :global(h2 span:empty) { width: 0; scroll-margin-top: 4rem; }
+  .toc { grid-column: 2; grid-row: 1 / 3; border-left: 1px solid var(--line); padding: .35rem .5rem .35rem 1.25rem; position: sticky; top: 2rem; max-height: calc(100vh - 3.5rem); overflow-y: auto; }
+  .toc h2 { font-size: 1.25rem; margin-bottom: 1rem; }
+  .toc button { display: none; }
+  .toc ol { list-style: none; padding: 0; }
+  .toc li + li { margin-top: .8rem; }
+  .toc .appendix { border-top: 1px solid var(--line); margin-top: 1.3rem; padding-top: 1rem; }
+  .toc a { display: flex; align-items: baseline; gap: .75em; color: var(--secondary); text-decoration: none; font-size: .97rem; line-height: 1.65; padding-left: .75em; border-left: 3px solid transparent; }
+  .toc i { font: 1em var(--sans); min-width: 2ch; }
+  .toc a:hover { color: var(--accent); }
+  .toc a[aria-current] { color: var(--ink); border-color: var(--signal); }
+  .ending { border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2.25rem; scroll-margin-top: 1.5rem; font: 1rem/1.9 var(--sans); }
+  .ending h2 { font-size: 1.45rem; }
+  .ending ul, .ending ol { padding-left: 1.5rem; margin-top: .85rem; }
+  .technology { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.2rem; margin-top: 2.5rem; font-size: .92rem; color: var(--secondary); }
+  .technology a { min-height: 2.6rem; font-size: 1rem; }
+  @media (max-width: 61rem) {
+    .reader { max-width: 48rem; }
+    .paper-grid { grid-template-columns: minmax(0,1fr); }
+    .toc { grid-area: auto; position: static; padding: 0; margin-bottom: 1.2rem; max-height: none; border: 0; }
+    .toc .collapsible h2, .toc .collapsible button[aria-expanded="false"] + ol { display: none; }
+    .toc .collapsible button { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 1px solid var(--line); border-radius: .35rem; padding: .6rem .9rem; font-weight: 600; color: var(--ink); background: var(--surface); }
+    .toc .toc-state { font-size: .86rem; color: var(--accent); }
+    .toc button[aria-expanded="true"] .toc-state { display: none; }
+    .toc button[aria-expanded="true"]::after { content: "閉じる"; color: var(--accent); font-size: .86rem; }
+    .toc button:focus-visible { outline-offset: -2px; }
+    .toc ol { display: grid; gap: .2rem; margin-top: .75rem; padding-inline: .5rem; }
+    .toc li + li { margin: 0; }
+    .toc .appendix { margin-top: .4rem; padding-top: .4rem; }
+    .toc a { font-size: .94rem; gap: .65rem; padding-block: .42rem; }
+  }
+  @media (max-width: 35rem) {
+    .article-header h1 { font-size: clamp(1.7rem,7.1vw,2.25rem); }
+    .byline { gap: .35rem .8rem; font-size: .81rem; }
+    .tags { gap: .25rem .7rem; font-size: .83rem; }
+    .abstract { padding-block: 1.1rem; margin-top: 1rem; }
+    .abstract h2 { font-size: 1.25rem; }
+    .abstract p, .prose { font-size: 1rem; }
+    .prose > :global(h2) { gap: .5em; font-size: 1.33rem; }
+  }
 </style>

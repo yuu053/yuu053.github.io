@@ -1,15 +1,23 @@
 ---
-import { dateLabel, entryPath, type Entry } from "../lib/site";
+import { categoryNames, dateLabel, entryPath, sitePath, type Entry } from "../lib/site";
+import NoteVisual from "./NoteVisual.astro";
 interface Props { entries: Entry[] }
 const { entries } = Astro.props;
 ---
-<ul class="entry-list" role="list">
+<ul class="entry-list" role="list" data-pagefind-ignore>
   {entries.map(entry => <li data-entry
     data-categories={JSON.stringify([entry.data.category, ...entry.data.alsoIn])}
     data-tags={JSON.stringify(entry.data.tags)}
-    data-keywords={[entry.data.title, entry.data.summary, ...entry.data.tags, ...entry.data.technologies].join(" ")}>
-    <div class="entry-meta"><span>{entry.data.category}</span><time datetime={entry.data.published.toISOString().slice(0, 10)}>{dateLabel(entry.data.published)}</time></div>
-    <div><h3><a href={entryPath(entry)}>{entry.data.title}</a></h3><p>{entry.data.summary}</p></div>
-    <span class="entry-status">{entry.data.status}</span>
+    data-keywords={[entry.data.title, entry.data.summary, entry.data.abstract, ...entry.data.tags, ...entry.data.technologies].join(" ")}>
+    <a class="entry-image" href={entryPath(entry)} aria-hidden="true" tabindex="-1"><NoteVisual {entry} /></a>
+    <div class="entry-copy">
+      <div class="entry-meta">
+        <a href={sitePath(entry.data.category === "Articles" ? "articles/?category=Articles" : entry.data.category.toLowerCase() + "/")}>{categoryNames[entry.data.category]}</a>
+        <time datetime={entry.data.published.toISOString().slice(0, 10)}>{dateLabel(entry.data.published)}</time>
+        <span>{entry.data.status}</span>
+      </div>
+      <h3><a href={entryPath(entry)}>{entry.data.title}</a></h3>
+      <p>{entry.data.summary}</p>
+    </div>
   </li>)}
 </ul>

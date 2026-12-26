@@ -1,0 +1,87 @@
+---
+import { tiles } from "../lib/tiles";
+import { sitePath } from "../lib/site";
+
+const options = tiles.filter(tile => tile.precision === "fp32");
+---
+<figure class="footprint">
+  <fieldset>
+    <legend class="sr-only">GTAO フィルターの出力タイル寸法</legend>
+    <div class="grid">
+      {options.map(({ width, height, bytes, label, input, filter }, index) => {
+        const columns = width + 2;
+        const rows = height + 2;
+        const cell = 216 / columns;
+        const y = (216 - rows * cell) / 2 + 4;
+        return <>
+          <input type="radio" class="sr-only" name="tile" id={`tile-${index}`} checked={!index} />
+          <label for={`tile-${index}`}>{label}</label>
+          <div class="sample">
+            <svg viewBox="0 0 288 260" role="img" aria-label={`出力${label}画素の外周を1画素ずつ広げて${columns}×${rows}地点を読む`}>
+              <g transform={`translate(36 ${y})`}>
+                <rect class="edge" width="216" height={cell*rows} />
+                <rect class="output" x={cell} y={cell} width={cell*width} height={cell*height} />
+                {Array.from({length: columns-1}, (_,i) => <path d={`M${(i+1)*cell} 0v${rows*cell}`} />)}
+                {Array.from({length: rows-1}, (_,i) => <path d={`M0 ${(i+1)*cell}h216`} />)}
+                <path class="dimension" d={`M0 ${rows*cell+9}h216m0 -5v10M0 ${rows*cell+4}v10`} />
+                <text x="108" y={rows*cell+29}>{columns}</text>
+                <path class="dimension" d={`M-9 0v${rows*cell}m-5 0h10M-14 0h10`} />
+                <text x="-23" y={rows*cell/2} dy=".35em">{rows}</text>
+              </g>
+            </svg>
+            <dl>
+              <div><dt>出力</dt><dd>{width*height} 画素</dd></div>
+              <div><dt>入力</dt><dd>{input} 地点</dd></div>
+              <div><dt>共有メモリ</dt><dd>{bytes.toLocaleString("ja-JP")} B</dd></div>
+              <div><dt>フィルター</dt><dd>{filter} ms</dd></div>
+            </dl>
+          </div>
+        </>;
+      })}
+    </div>
+  </fieldset>
+  <figcaption>
+    <span>出力範囲の外周に1画素ずつ加えて読み込みます。</span>
+    <span class="source">FP32 / Sponza
+      <a href={sitePath("assets/syfengine/gtao-gpu-runs.csv")} download aria-label="GTAOの全20走行のCSV">CSV</a>
+    </span>
+  </figcaption>
+</figure>
+<style>
+  .footprint { container-type: inline-size; }
+  fieldset { border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.1rem 4cqw; background: var(--graph-paper); min-width: 0; }
+  .grid { display: grid; grid-template-columns: 1fr repeat(3, 17%); align-items: end; grid-template-rows: 1fr auto; }
+  label { grid-row: 1; min-width: 0; text-align: center; padding: .65rem 0; border: 1px solid #6b7890; background: #030810; cursor: pointer; font: 1.12rem/1.2 var(--sans); color: var(--ink); }
+  label:first-of-type { grid-column: 2; border-radius: .35rem 0 0 .35rem; }
+  label:last-of-type { border-radius: 0 .35rem .35rem 0; }
+  label:hover { background: var(--tint); }
+  input:checked + label { background: var(--blue); border-color: var(--accent); }
+  input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; z-index: 1; }
+  .sample { display: none; }
+  input:checked + label + .sample { display: contents; }
+  svg { grid-column: 1; grid-row: 1/3; display: block; width: 92%; max-height: 17rem; align-self: center; justify-self: start; }
+  .edge { fill: #016d77; stroke: var(--before); stroke-width: 2; }
+  .output { fill: #0a399a; stroke: var(--before); stroke-width: 2; }
+  path { stroke: #5bb8ff; stroke-width: 1.3; }
+  .dimension { stroke: var(--body); }
+  text { font: 16px var(--sans); fill: var(--ink); text-anchor: middle; }
+  dl { grid-column: 2/-1; grid-row: 2; padding: .5rem 0 1.55rem; font-size: clamp(.94rem,2.2cqw,1.09rem); }
+  dl div { display: flex; justify-content: space-between; align-items: baseline; padding: .43em .4em; border-bottom: 1px solid var(--line); }
+  dd { color: var(--ink); font: 1.12em/1.5 var(--sans); }
+  figcaption, .source, a { display: flex; align-items: center; gap: .55em; }
+  figcaption { color: var(--secondary); justify-content: space-between; flex-wrap: wrap; font-size: .92rem; margin-top: .85rem; }
+  .source { font-family: var(--sans); gap: 1.2em; }
+  a { text-decoration: none; }
+  @container(max-width: 36rem) {
+    fieldset { padding: .75rem; }
+    .grid { grid-template-columns: repeat(3,1fr); grid-template-rows: auto auto auto; }
+    label { font-size: 1.05rem; }
+    label:first-of-type { grid-column: 1; }
+    svg { grid-column: 1/-1; grid-row: 2; margin: .9rem auto .2rem; max-height: 12.5rem; }
+    text { font-size: 18px; }
+    dl { grid-column: 1/-1; grid-row: 3; padding: 0; }
+    dl div { padding-block: .24em; }
+    dl div:last-child { border: 0; }
+    figcaption { font-size: .86rem; }
+  }
+</style>

@@ -1,0 +1,67 @@
+---
+const centers = [50, 150, 250, 350];
+---
+<figure class="wave" aria-label="4レーンで可視性ビットを書き込む計算例">
+  <div class="diagrams">
+    {["変更前", "変更後"].map((title, index) =>
+      <div class:list={["stage", { adjusted: index === 1 }]}>
+        <strong>{title}</strong>
+        <div class="lanes">
+          <span class="sr-only">4レーンの行番号</span>
+          <span class="same">33</span><span class="different other">31</span>
+          <span class="same">33</span><span class="different">32</span>
+          <span>35</span><span>35</span>
+        </div>
+        <div class="route" aria-hidden="true">
+          <svg viewBox="0 0 400 110" preserveAspectRatio="none">
+            <g class="individual">
+              {centers.map(x => <path d={`M${x} 0v106m-8-10 8 10 8-10`} />)}
+            </g>
+            {index === 1 && <g class="combined">
+              {centers.map(x => <path d={`M${x} 0 C${x} 51 200 28 200 64`} />)}
+              <path d="M200 66v40m-8-10 8 10 8-10" />
+            </g>}
+          </svg>
+          {index === 1 && <b class="combined">OR</b>}
+        </div>
+        <div class="writes">
+          <span class="sr-only">書き込み</span>
+          {index === 1 ? <><span class="same">1回</span><span class="different">4回</span></> : "4回"}
+        </div>
+      </div>
+    )}
+  </div>
+  <figcaption>
+    <span aria-live="polite">
+      <span class="same">4レーンが同じ32ビット語を更新する例</span>
+      <span class="different">1レーンでも更新先が違うと、全レーンが個別に書き込みます。</span>
+    </span>
+    <label><input type="checkbox" role="switch" />書き込み先が異なる場合</label>
+  </figcaption>
+</figure>
+<style>
+  .wave { container-type: inline-size; }
+  .diagrams { display: grid; grid-template-columns: 1fr 1fr; padding-block: 1rem; background: var(--graph-paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .stage { --stroke: var(--before); text-align: center; padding-inline: 5cqw; }
+  .stage + .stage { --stroke: var(--after); border-left: 1px solid var(--line); }
+  .stage strong { display: block; font-size: clamp(1rem,2.35cqw,1.35rem); color: var(--ink); margin-bottom: .5rem; }
+  .lanes { display: flex; justify-content: space-around; }
+  .lanes span:not(.sr-only), .writes, b { background: #02060d; color: var(--ink); border: 2px solid var(--stroke); line-height: 1.65; font-size: clamp(.88rem,2.55cqw,1.35rem); }
+  .lanes span { width: 22%; font-family: var(--sans); }
+  .route { position: relative; }
+  svg { display: block; width: 100%; height: clamp(4rem,11cqw,6.3rem); stroke: var(--stroke); fill: none; stroke-width: 2.4; }
+  b { position: absolute; top: 54%; left: 50%; transform: translate(-50%,-50%); padding-inline: .7em; font: 600 1em/1.6 var(--sans); }
+  .writes { margin-inline: 1.5%; font-weight: 600; }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: .55rem; color: var(--secondary); font-size: .94rem; }
+  label { display: inline-flex; align-items: center; flex: none; gap: .6em; min-height: 2.65rem; color: var(--ink); cursor: pointer; }
+  .wave:not(:has(:checked)) :is(.different,.adjusted .individual), .wave:has(:checked) :is(.same,.combined) { display: none; }
+  .lanes span.other { border-style: dashed; border-color: var(--ink); }
+  @container(max-width: 40rem) {
+    .diagrams { padding-block: .85rem; }
+    .stage { padding-inline: 2.35cqw; }
+    .lanes span:not(.sr-only), .writes, b { border-width: 1px; }
+    b { font-size: .8rem; }
+    svg { stroke-width: 3.5; }
+    figcaption { display: grid; gap: .3rem; font-size: .86rem; }
+  }
+</style>

@@ -1,18 +1,74 @@
 ---
-import { methods, methodName } from "../lib/ao";
+import { methodName, summary } from "../lib/ao";
 import { sitePath } from "../lib/site";
-const descriptions = [
-  "柱や鉢の周囲に元からある陰影を確認できる基準画像。", "柱の下端と床の境に細い影が付き、鉢の脇には明るい床が残る。",
-  "鉢の奥の床まで影が広がり、柱の根元がなだらかに暗くなる。", "鉢の溝と柱の根元に陰影が付き、葉や石の表面には細かな粒が見える。",
-];
+
+const descriptions = {
+  Off: "柱や鉢の周囲に元からある陰影を確認できる基準画像。",
+  SSAO: "柱の下端と床の境に細い影が付き、鉢の脇には明るい床が残る。",
+  GTAO: "鉢の奥の床まで影が広がり、柱の根元がなだらかに暗くなる。",
+  CORTAO: "鉢の溝と柱の根元に陰影が付き、葉や石の表面には細かな粒が見える。",
+};
 const folder = sitePath("assets/sponza-ao/");
 ---
-<fieldset class="viewer"><legend>同じ視点で完成画像を切り替える</legend>
-  {methods.map((method, i) => <><input type="radio" id={"ao-" + method} name="ao-view" checked={i === 0} /><label for={"ao-" + method}>{methodName(method)}</label></>)}
-  <div class="frames">{methods.map((method, i) => <figure id={"image-" + method} class="media"><img src={folder + method.toLowerCase() + "-960.webp"} alt={methodName(method) + "。" + descriptions[i]} width="960" height="540" loading={i ? "lazy" : "eager"} /><figcaption>{descriptions[i]}　<a href={folder + method.toLowerCase() + ".webp"}>原寸 1920 × 1080</a></figcaption></figure>)}</div>
+<fieldset class="viewer">
+  <legend>同じ視点で完成画像を切り替える</legend>
+  <div class="frames">
+    {summary.map(({ method, ao, scene }, i) => <>
+      <input class="sr-only" type="radio" id={"ao-" + method} name="ao-view" checked={i === 0}
+        aria-describedby={"details-" + method} />
+      <label for={"ao-" + method}>{methodName(method)}</label>
+      <figure id={"image-" + method}>
+        <img src={folder + method.toLowerCase() + "-960.webp"} alt={"左手前に柱と鉢が並ぶSponzaの回廊。" + methodName(method)}
+          width="960" height="540" loading={i ? "lazy" : "eager"} />
+        <figcaption id={"details-" + method}>
+          <div class="timing">
+            <span>AO パス <b>{ao.toFixed(3)} ms</b></span>
+            <span>シーン全体 <b>{scene.toFixed(3)} ms</b></span>
+          </div>
+          <p>{descriptions[method]}</p>
+          <div class="sources">
+            <span>5走行の中央値 <a href={folder + "runs.csv"} download>CSV</a></span>
+            <a href={folder + method.toLowerCase() + ".webp"}>原寸 1920 × 1080</a>
+          </div>
+        </figcaption>
+      </figure>
+    </>)}
+  </div>
 </fieldset>
 <style>
-.viewer{border:0;padding:0;min-width:0}.viewer legend{font-weight:650;margin-bottom:.6rem}.viewer input{position:absolute;width:1px;height:1px;opacity:0}.viewer label{cursor:pointer;display:inline-block;padding:.34rem .65rem;border:1px solid #85947f;background:var(--white);margin:0 .25rem .45rem 0;font:.9rem/1.6 var(--mono)}
-.viewer input:checked+label{background:var(--night);color:var(--lime)}.viewer input:focus-visible+label{outline:3px solid var(--green);outline-offset:2px}.frames figure{display:none}
-#ao-Off:checked~.frames #image-Off,#ao-SSAO:checked~.frames #image-SSAO,#ao-GTAO:checked~.frames #image-GTAO,#ao-CORTAO:checked~.frames #image-CORTAO{display:block}
+  .viewer { min-width: 0; padding: 0; border: 0; container-type: inline-size; }
+  legend { font-weight: 650; padding: 0; margin-bottom: .65rem; color: var(--ink); text-wrap: balance; }
+  .frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem .45rem; }
+  label {
+    grid-row: 1; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid var(--line);
+    border-radius: .35rem; font: 600 1rem/1.5 var(--sans); cursor: pointer; color: var(--body);
+  }
+  label:hover { border-color: var(--accent); color: var(--ink); }
+  input:checked + label { background: var(--blue); border-color: var(--signal); color: white; }
+  input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+  figure { display: none; grid-area: 2 / 1 / auto / -1; }
+  input:checked + label + figure { display: block; }
+  img { width: 100%; border-radius: var(--radius); }
+  figcaption { font-size: .95rem; line-height: 1.75; }
+  .timing, .timing span, .sources, .sources span, a { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+  .timing { color: var(--secondary); margin-block: .8rem .55rem; gap: .5rem 2rem; }
+  .timing b { color: var(--ink); font: 600 1.22rem var(--sans); }
+  .timing span:first-child b { color: var(--before); }
+  .sources { color: var(--secondary); justify-content: space-between; margin-top: .6rem; font-size: .88rem; }
+  a { gap: .25em; align-items: center; text-decoration: none; min-height: 2.2rem; }
+  a:hover { text-decoration: underline; }
+  @container(max-width: 30rem) {
+    label { font-size: .88rem; }
+    .frames { column-gap: .35rem; }
+    .timing { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+    .timing span { display: grid; gap: .2rem; font-size: .85rem; }
+    .timing b { font-size: 1.12rem; }
+    .sources { font-size: .81rem; gap: .2em 1.25em; }
+    .sources span { gap: .2rem; }
+  }
+  @container (max-width: 18rem) {
+    .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+    label { grid-row: auto; }
+    figure { grid-row: 3; }
+  }
 </style>

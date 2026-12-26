@@ -3,19 +3,88 @@ import Layout from "../../layouts/Layout.astro";
 import { newestEntries, sitePath } from "../../lib/site";
 import EntryList from "../../components/EntryList.astro";
 import VideoPlayer from "../../components/VideoPlayer.astro";
+import ImageComparison from "../../components/ImageComparison.astro";
+import FramePlot from "../../components/FramePlot.astro";
 const entries = (await newestEntries()).filter(entry => entry.data.tags.includes("SyfEngine"));
 ---
-<Layout title="SyfEngine" description="SyfEngineの描画基盤、RenderGraphとJobSystemの役割、Sponzaでの環境遮蔽の比較とGPU計測を紹介します。" active="Projects">
-  <div class="shell page"><nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>Projects</a><span>/</span>SyfEngine</nav>
-  <header class="page-head"><p class="kicker ruled">Game engine</p><h1>SyfEngine</h1><p>Direct3D 12を使った自作ゲームエンジンです。私はC++とHLSLで描画基盤を実装し、Sponzaでは環境遮蔽の方式を切り替えて、画質とGPU時間を検証しました。</p>
-    <div class="actions"><a class="button primary" href={sitePath("articles/syfengine-frame/")}>エンジンが1フレームを描くまで</a><a href={sitePath("articles/cortao/")}>CORTAOの実装とHLSL</a></div></header>
-  <VideoPlayer file="assets/sponza-ao/ao-methods.mp4" poster="assets/sponza-ao/viewport-1280.webp" captions="assets/sponza-ao/ao-methods.ja.vtt" width={960} height={540}
-    caption="同じ視点で撮ったSponzaを、AOなし・SSAO・GTAO・CORTAOの順に表示します。右下では柱と鉢の接地部を拡大しています（無音）。" />
-  <div class="actions">
-    <a href={sitePath("assets/sponza-ao/cortao.webp")}>CORTAOの原寸画像（1920 × 1080）</a>
-    <a href="https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao">計測データと画像の公開記録（GitHub）</a>
-  </div>
-  <section class="content-block"><h2>描画の実装と検証</h2><dl class="lab-spec"><div><dt>描画パスの順序</dt><dd>RenderGraphに各パスが読む画像と書く画像を登録します。例えばCORTAOは、準備した深度と法線を本体が読み、最後にフィルターをかけます。</dd></div><div><dt>CPU側の並列処理</dt><dd>メッシュの描画データは範囲を分けてJobSystemで計算できます。すべての範囲が完了した時点で、結果を描画側に渡します。</dd></div><div><dt>画質とGPU時間</dt><dd>露出とカメラを固定し、柱の根元や鉢に付く影を比較しました。画像をGPUから読み戻す処理が計測に入らないよう、撮影とGPUタイムスタンプの取得は別々に行いました。</dd></div></dl></section>
-  <section class="content-block"><h2>研究・測定記録</h2><EntryList entries={entries} /></section>
+<Layout title="SyfEngine" description="C++ と Direct3D 12 で開発している自作ゲームエンジンです。描画基盤とエディターの実装、GPU 時間と画質の検証結果を紹介します。" active="Projects">
+  <div class="shell page">
+    <nav class="breadcrumbs" aria-label="パンくずリスト"><a href={sitePath("projects/")}>制作物</a><span>/</span>SyfEngine</nav>
+    <header class="product-lead">
+      <div class="page-head">
+        <p class="category">自作ゲームエンジン</p>
+        <h1 data-pagefind-weight="8">SyfEngine</h1>
+        <p>C++ と Direct3D 12 で開発しています。CPU で描画データを準備する処理、HLSL での深度描画と環境遮蔽、エディターで完成した画像を表示するまでのフレーム管理を実装しました。</p>
+        <div class="actions">
+          <a class="ink-link" href="#studies">実装と成果</a>
+          <a class="ink-link" href={sitePath("articles/syfengine-frame/")}>1フレームの処理を追う</a>
+        </div>
+      </div>
+      <VideoPlayer file="assets/sponza-ao/ao-methods.mp4" poster="assets/sponza-ao/viewport-1280.webp" captions="assets/sponza-ao/ao-methods.ja.vtt" width={960} height={540}
+        caption="AOなし・SSAO・GTAO・CORTAOの順に表示。右下は柱と鉢の接地部を拡大したものです（無音）。" />
+    </header>
+    <section class="content-block implementation" id="studies">
+      <div class="performance">
+        <div>
+          <h2>描画処理の改善</h2>
+          <p>どこで待ち時間が生じるかを調べるため、GPU の処理時間を描画パスごとに測りました。深度描画や照明、環境遮蔽を見直し、変更前後で出力画像を比較しました。</p>
+          <p>Sponza の同じ視点で、環境遮蔽の方式を切り替えた結果です。描画にかかった時間を、各方式で76フレームずつ5回記録しました。</p>
+          <p class="conditions">Radeon RX 7700 XT / 1920 × 1080</p>
+          <a class="ink-link" href={sitePath("articles/ao-pass-budget/#scenes")}>計測条件と画質の検証</a>
+        </div>
+        <FramePlot />
+      </div>
+      <h3>実装と成果</h3>
+      <p>2026年11〜12月の検証版で得た結果です。エンジンは現在も改修を続けています。</p>
+      <dl class="detail-list">
+        <div>
+          <dt><a href={sitePath("articles/depth-wave/")}>深度描画の競合を減らす</a></dt>
+          <dd>同じ32ビット語に可視性を記録するレーンをまとめ、書き込みを1回に集約しました。SponzaでCORTAOを有効にしたとき、深度パスは3.695 msから0.309 msに短縮しました。</dd>
+        </div>
+        <div>
+          <dt><a href={sitePath("articles/gtao-tiles/")}>GTAO の共有メモリを評価する</a></dt>
+          <dd>タイルを8×8から16×16に広げた試作では、フィルターが約0.059 ms短くなりました。1グループの共有量は3.24倍に増え、変換済みシェーダーと実行側の寸法を合わせる課題も残りました。</dd>
+        </div>
+        <div>
+          <dt><a href={sitePath("articles/bistro-play/")}>Play の提示待ちを減らす</a></dt>
+          <dd>Bistro全景で、提示を待つ画像と描画中の画像を別に管理しました。描画先を2枠に保ったまま、最大3枚分の状態を保持すると、完成頻度は38.71から91.00 FPSに上がりました。</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="content-block shadow-study">
+      <div>
+        <h2>Sponza での接触影の比較</h2>
+        <p>同じカメラと露出で、柱と床の境界、鉢の溝、葉の陰影を比較しました。GPUから画像を読み戻す時間が混ざらないよう、撮影と計時は別の走行で行っています。</p>
+        <div class="sources">
+          <a class="ink-link" href={sitePath("projects/syfengine/ao/")}>各方式のGPU時間と画質</a>
+          <a href="https://github.com/yuu053/yuu053.github.io/tree/3091960d2b81f23010587d00b1edf8271c923d3a/src/assets/sponza-ao">計測データの公開記録（GitHub）</a>
+        </div>
+      </div>
+      <ImageComparison width={960} height={1301}
+        before={{file:"sponza-ao/contact.webp", full:"sponza-ao/off.webp", label:"AOなし", alt:"柱の根元と鉢の下に明るい床が残る。", region:{x:24,y:134,w:448,h:252}}}
+        after={{file:"sponza-ao/contact.webp", full:"sponza-ao/cortao.webp", label:"CORTAO", alt:"柱の根元と鉢の溝に接触影が付く。", region:{x:24,y:1025,w:448,h:252}}}
+        caption="回廊の左手前から切り出した448 × 252画素。柱の根元と鉢の溝に注目してください。" />
+    </section>
+    <section class="content-block"><h2>SyfEngine の技術記事</h2><EntryList entries={entries} /></section>
   </div>
 </Layout>
+<style>
+  .page { padding-top: clamp(1.4rem,2vw,2rem); }
+  .actions { gap: 1rem 1.2rem; }
+  .actions a { font-size: .97rem; }
+  .shadow-study, .performance { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: clamp(1.6rem,3vw,3.2rem); }
+  .implementation .performance { align-items: center; margin-top: 0; }
+  .performance p { margin-top: 1.1rem; line-height: 1.9; }
+  .performance .conditions { color: var(--secondary); font-size: .95rem; margin-bottom: .8rem; }
+  .implementation > h3 { margin-top: 2.25rem; font-size: 1.36rem; }
+  .implementation > p { margin-top: .65rem; }
+  .shadow-study > div, .shadow-study > :global(figure) { margin: 0; }
+  h2 { font-size: clamp(1.4rem,2vw,1.9rem); letter-spacing: -.02em; }
+  .shadow-study p { margin-top: 1.25rem; line-height: 1.95; }
+  .sources { margin-top: 1.4rem; flex-direction: column; align-items: flex-start; }
+  .sources a + a { font-size: .92rem; }
+  @media (max-width: 56rem) {
+    .shadow-study, .performance { grid-template-columns: 100%; }
+    .actions a { font-size: .92rem; }
+  }
+</style>

@@ -1,0 +1,17 @@
+---
+import { tiles } from "../lib/tiles";
+import ComparisonTable from "./ComparisonTable.astro";
+import { sitePath } from "../lib/site";
+
+const rows = tiles.map(tile => [
+  tile.label + (tile.precision === "fp16" ? " 法線FP16" : " FP32"),
+  tile.bytes, tile.filter, tile.ao, tile.scene, tile.difference,
+]);
+---
+<ComparisonTable caption="タイルの寸法・格納精度とGPU時間（ms）。共有量は1グループあたりの宣言バイト数"
+  columns={["構成", "共有量 (B)", "Filter", "AO合計", "シーン全体", "差分画素数"]} {rows} />
+<p class="sources">
+  {[[ "gpu-runs", "全20走行" ], ["shader-variants", "シェーダー構成"], ["images", "画像差分とハッシュ"]].map(([file, name]) =>
+    <a href={sitePath(`assets/syfengine/gtao-${file}.csv`)} download>{name}（CSV）</a>
+  )}
+</p>

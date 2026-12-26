@@ -1,0 +1,227 @@
+---
+import csv from "../../public/assets/sponza-bistro/frames.csv?raw";
+import { readRows } from "../lib/measurements";
+import { comparisons } from "../lib/scene-times";
+import { sitePath } from "../lib/site";
+
+const frames = readRows(csv).filter(row => row.scene === "hall");
+const times = [6, 8, 10, 12];
+const ticks = [22, 37, 52, 67, 82, 97];
+const versions = [
+  { key: "baseline", label: "変更前", metric: "before", x: 319 },
+  { key: "final", label: "変更後", metric: "after", x: 529 },
+] as const;
+
+// 横はフレーム番号、奥行きは走行順、縦はシーンのGPU時間。全方式の縮尺は共通。
+const frameStep = 9.55;
+const point = (index: number, run: number, ms: number) => ({
+  x: 88 + index * frameStep + run * 19,
+  y: 372 + index * .42 - run * 19.5 - (ms - 6) * 42,
+});
+const pos = (...args: Parameters<typeof point>) => {
+  const { x, y } = point(...args);
+  return x.toFixed(1) + "," + y.toFixed(1);
+};
+
+const plots = comparisons.filter(c => c.name === "Sponza").map(({ method, total }) => {
+  const layers = versions.map(({ key, label, metric, x }) => {
+    const rows = Array.from({ length: 5 }, (_, run) => {
+      const samples = frames.filter(f => f.version === key && f.aoMode === method && Number(f.run) === run + 1);
+      if (samples.length !== 76 || samples.some((r, j) => Number(r.frame) !== j + 22 || !(Number(r.sceneMs) >= 6 && Number(r.sceneMs) < 13))) {
+        throw new Error("Sponzaのフレーム数・番号・計測範囲を確認してください");
+      }
+      return samples.map(f => Number(f.sceneMs));
+    });
+    // 隣り合う走行の間だけを線形補間し、奥の面から描く。太い5本が実測値。
+    const strips = rows.map((row, run) => {
+      const trace = row.map((ms,j) => pos(j,run,ms));
+      const back = rows[run+1];
+      if (!back) return { trace };
+      const next = back.map((ms,j) => pos(j,run+1,ms));
+      const fill = "M" + trace.join(" ") + "L" + next.toReversed().join(" ") + "Z";
+      const columns = trace.map((p,j) => "M" + p + "L" + next[j]);
+      const guides = [.25,.5,.75].map(t =>
+        "M" + row.map((ms,j) => pos(j,run+t,ms+(back[j]-ms)*t)).join(" "));
+      return { trace, fill, net: columns.join("") + guides.join("") };
+    }).reverse();
+    const value = total[metric].toFixed(3);
+    const y = point((x - point(0, 4, 6).x) / frameStep, 4, total[metric]).y;
+    return { key, label, strips, value, x, y };
+  });
+  return { method, name: method === "Off" ? "AOなし" : method, layers };
+});
+---
+<figure class="frame-plot" aria-label="SponzaのシーンGPU時間">
+  <div class="graph">
+    <svg class="surface" viewBox="0 0 900 453" role="img" aria-label="変更前と変更後のシーンGPU時間。横軸はフレーム番号、奥行きは5走行、縦軸はミリ秒。">
+      <g class="grid" fill="none">
+        {times.map(ms => <path d={`M${pos(0,0,ms)} L${pos(0,4,ms)} ${pos(75,4,ms)}`} />)}
+        {ticks.map(frame => <path d={`M${pos(frame-22,0,6)} L${pos(frame-22,4,6)} ${pos(frame-22,4,12)}`} />)}
+        {[1,2,3].map(i => <path d={`M${pos(0,i,6)} L${pos(75,i,6)}`} />)}
+        <path class="axis" d={`M${pos(0,0,12)} V372 L${pos(75,0,6)} ${pos(75,4,6)}`}/>
+      </g>
+      <g class="axes">
+        {times.map(ms => <g transform={`translate(88 ${point(0,0,ms).y})`}>
+          <path d="M-8 0H0" class="axis" />
+          <text x="-17" dy=".32em" text-anchor="end">{ms} ms</text>
+        </g>)}
+        {ticks.map(frame => <g class:list={{minor:frame === 37 || frame === 67}} transform={`translate(${pos(frame-22,0,6)})`}>
+          <path d="M0 0v8" class="axis" />
+          <text y="33" text-anchor="middle">{frame}</text>
+        </g>)}
+      </g>
+      {plots.map(({ method, layers }, i) => <g data-plot={method} class:list={{inactive:i !== 0}}>
+        {layers.map(({ key, strips, x, y }) => <g class={key} fill="none" stroke="currentColor">
+          {strips.map(({ trace, fill, net }) => <g>
+            {fill && <path class="sheet" d={fill} stroke="none" />}
+            {net && <path class="net" d={net} />}
+            <polyline points={trace.join(" ")} />
+          </g>)}
+          <g class="pointer">
+            <path d={`M${x} ${y}l36 -46`} />
+            <circle cx={x} cy={y} r="5" fill="white" />
+          </g>
+        </g>)}
+      </g>)}
+    </svg>
+    <div class="readings" aria-live="polite" aria-atomic="true">
+      {plots.map(({ method, layers }, i) => <div data-readings={method} hidden={i !== 0}>
+        {layers.map(({ key, label, x, y, value }) => <button type="button" disabled aria-pressed="false"
+          class={key} title={label + "の波形を強調。もう一度押すと両方を表示"} data-layer={key}
+          style={`--x:${(x + 41) / 9}%;--y:${(y - 49) * 100 / 453}%`}>
+          {label} <strong>{value} ms</strong>
+        </button>)}
+      </div>)}
+    </div>
+  </div>
+  <figcaption>
+    <div class="caption-row">
+      <label>Sponza <span>/</span>
+        <select aria-label="波形に表示するAO方式" disabled>
+          {plots.map(({method, name}) => <option value={method}>{name}</option>)}
+        </select>
+      </label>
+      <button type="button" class="explain" aria-controls="plot-help" aria-expanded="false" hidden>グラフの読み方</button>
+      <a href={sitePath("assets/sponza-bistro/frames.csv")} download aria-label="フレームごとの計測データをCSVで保存">CSV</a>
+    </div>
+    <div id="plot-help" hidden>
+      <p>横軸はフレーム番号、縦軸は GPU がシーンを描くのにかかった時間です。手前から奥へ5走行分の実測値を並べ、間を細い補助線で結びました。</p>
+      <p>水色が変更前、青が変更後です。数値は各走行の76フレームの中央値を、さらに5走行で集計した中央値です。数値を押すと片方を強調し、もう一度押すと元に戻ります。</p>
+      <a href={sitePath("articles/ao-pass-budget/#scenes")}>計測条件を読む</a>
+    </div>
+    <noscript>水色が変更前、青が変更後。シーンの GPU 時間を各76フレーム、5走行の中央値で比較しています。</noscript>
+  </figcaption>
+</figure>
+<script>
+  const chart = document.querySelector<HTMLElement>(".frame-plot")!;
+  const method = chart.querySelector("select")!;
+  const controls = chart.querySelectorAll<HTMLButtonElement>("[data-layer]");
+  function emphasize(layer = "") {
+    chart.dataset.focus = layer;
+    for (const button of controls) button.setAttribute("aria-pressed", String(button.dataset.layer === layer));
+  }
+  function showMethod() {
+    for (const plot of chart.querySelectorAll<SVGGElement>("[data-plot]")) {
+      plot.classList.toggle("inactive", plot.dataset.plot !== method.value);
+    }
+    for (const readings of chart.querySelectorAll<HTMLElement>("[data-readings]")) {
+      readings.hidden = readings.dataset.readings !== method.value;
+    }
+    emphasize();
+  }
+  for (const button of controls) {
+    button.disabled = false;
+    button.addEventListener("click", () => {
+      const selected = button.dataset.layer;
+      emphasize(chart.dataset.focus === selected ? "" : selected);
+    });
+  }
+  const explain = chart.querySelector<HTMLButtonElement>(".explain")!;
+  const help = chart.querySelector<HTMLElement>("#plot-help")!;
+  explain.hidden = false;
+  explain.addEventListener("click", () => {
+    help.hidden = !help.hidden;
+    explain.setAttribute("aria-expanded", String(!help.hidden));
+  });
+  method.disabled = false;
+  method.addEventListener("change", showMethod);
+  showMethod();
+</script>
+<style>
+  .frame-plot { min-width: 0; container-type: inline-size; }
+  .graph { position: relative; }
+  .surface { display: block; width: 100%; overflow: visible; }
+  .inactive { display: none; }
+  .grid { stroke: #415369; stroke-width: 1; stroke-dasharray: 3 5; }
+  .axis { stroke: #8e9fb4; stroke-width: 1.3; stroke-dasharray: none; }
+  .axes { fill: #d6dfeb; font: 18px var(--sans); }
+  .baseline { color: var(--before); --fill: #002633; }
+  .final { color: var(--after); --fill: #021145; }
+  .sheet { fill: var(--fill); fill-opacity: .9; }
+  .net { stroke-width: .92; opacity: .72; }
+  polyline { stroke-linejoin: round; stroke-width: 1.45; }
+  .pointer { stroke-width: 2; }
+  .readings button {
+    display: flex; align-items: center; gap: .65em; padding: .34em .4em; min-height: 2.45rem;
+    position: absolute; top: var(--y); left: var(--x); transform: translateY(-50%); white-space: nowrap;
+    border: 1px solid transparent; border-radius: .3rem; background: #000e;
+    font-size: clamp(.83rem, 2.28cqw, 1.23rem); line-height: 1.3; font-weight: 650;
+  }
+  button.final { color: #4195ff; }
+  button strong { font-variant-numeric: tabular-nums; font-weight: 650; }
+  button:enabled:hover, button[aria-pressed="true"] { border-color: currentColor; }
+  .baseline, .final { transition: opacity .22s, border-color .18s; }
+  [data-focus="final"] svg .baseline, [data-focus="baseline"] svg .final { opacity: .15; }
+  [data-focus="final"] button.baseline, [data-focus="baseline"] button.final { color: var(--secondary); }
+  figcaption { margin-top: .25rem; color: var(--secondary); font-size: clamp(.83rem, 2cqw, 1rem); }
+  .caption-row, label, a, .explain { display: flex; align-items: center; }
+  .caption-row { flex-wrap: wrap; justify-content: center; gap: .35em 1.6em; }
+  label { gap: .65em; position: relative; color: var(--ink); font-weight: 600; }
+  label span { color: var(--secondary); }
+  select { padding: .4em .2em; min-height: 2.7rem; background: transparent; }
+  a, .explain { width: fit-content; text-decoration: none; gap: .42em; min-height: 2.65rem; }
+  .explain { background: none; border: 0; padding: 0; color: var(--accent); }
+  .explain:hover, .explain[aria-expanded="true"] { text-decoration: underline; text-underline-offset: .3em; }
+  a[download] { color: var(--ink); font-family: var(--sans); }
+  a[download]::before { content: ""; height: 1.05em; width: 1px; background: var(--line); margin-right: 1.1em; }
+  select:enabled:hover, a:hover, .explain:is(:hover,[aria-expanded="true"]) { color: var(--accent); }
+  #plot-help { margin: auto; width: 90%; max-width: 39rem; line-height: 1.75; font-size: .92rem; }
+  #plot-help p { margin-top: .65rem; }
+  @container (max-width: 38rem) {
+    .graph { display: flex; flex-direction: column-reverse; }
+    .axes { font-size: 21px; }
+    .pointer { display: none; }
+    [data-readings] { display: flex; justify-content: center; gap: .85em; }
+    .readings button { position: static; transform: none; font-size: clamp(.79rem, 3.6cqw, .97rem); border-color: currentColor; padding-inline: .8em; }
+    .readings button[aria-pressed="true"] { background: var(--tint); box-shadow: inset 0 -2px currentColor; }
+    figcaption { margin-top: .25rem; }
+    .caption-row { gap: 1em; font-size: clamp(.75rem, 3.5cqw, .92rem); }
+    a[download]::before { margin-right: .6em; }
+    label { gap: .4em; }
+    #plot-help { width: 100%; }
+  }
+  @container (max-width: 28rem) {
+    .axes { font-size: 31px; letter-spacing: -1.3px; }
+    .axes text[x] { transform: translateX(8px); }
+    .axes text[y] { transform: translateY(6px); }
+    .minor { display: none; }
+    .net { stroke-width: 1.2; }
+    polyline { stroke-width: 2; }
+  }
+  @container (max-width: 21rem) {
+    [data-readings] { gap: .5rem; }
+    .readings button { padding-inline: .55em; }
+    .caption-row { gap: .6em; }
+    label, .explain { gap: .25em; }
+    label span { display: none; }
+    .explain { white-space: nowrap; }
+    a[download]::before { display: none; }
+    .axes { font-size: 32px; }
+  }
+  @container (max-width: 18rem) {
+    .readings button { flex: 1; flex-direction: column; gap: .15em; padding-inline: .25em; }
+    .caption-row { gap: 0 1.3em; }
+    label { flex-basis: 100%; justify-content: center; gap: .5rem; }
+    label span { display: inline; }
+  }
+</style>

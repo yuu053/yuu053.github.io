@@ -1,9 +1,10 @@
 ---
-title: ModelQAでプレビューと元データの検査を分けた理由
-summary: 大きなFBXでは表示用のメッシュを簡略化し、検査には元のモデルを渡します。全体の向きを先に確認でき、元データの法線やUVも調べられます。
+title: ModelQA で大きな FBX の表示と検査を分離する
+summary: プレビュー用メッシュを簡略化した後も、元の法線やUVを追跡できるようにする。
+abstract: 大きなFBXを早く表示するために形状を簡略化すると、検査対象の面やUVが変化する。ModelQAでは表示用のメッシュと検査用の入力を分け、元ファイルの診断を別プロセスに渡す。計算量の上限に達した項目は「未完了」として記録し、どこまで調べたかを残す。
 category: Articles
 published: 2026-11-30
-updated: 2026-12-05
+updated: 2026-12-13
 status: 設計記録
 tags: [ModelQA, 3Dアセット, 設計]
 technologies: [C++20, Direct3D 12, FBX, glTF]
@@ -28,7 +29,7 @@ import { sitePath } from "../../lib/site";
   {label:"処理",nodes:[{id:"preview",name:"プレビュー",detail:"大きなFBXは表示用に簡略化",from:["model"]},{id:"worker",name:"検査用プロセス",detail:"元のファイルを検査",from:["model"]}]},
   {label:"利用先",nodes:[{id:"viewport",name:"ビューポート",detail:"形状・向き・材質を確認",from:["preview"]},{id:"issues",name:"Issue QA",detail:"重要度と対象箇所を記録",from:["worker"]}]}
  ]}
- description="上段が表示用形状からビューポートへの経路、下段が元データから品質診断への経路です。" />
+ description="ビューポートには表示用の形状を渡し、品質診断には元のモデルを使います。" />
 
 ## 計算量の上限を結果として伝える
 

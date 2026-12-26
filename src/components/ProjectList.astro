@@ -1,17 +1,55 @@
 ---
-import { products } from "../data.mjs";
+import { projects } from "../lib/projects";
 import { sitePath } from "../lib/site";
-const projects = [
-  { name: "SyfEngine", path: "projects/syfengine/", field: "Game engine", image: "sponza-ao/viewport-640.webp",
-    description: "Direct3D 12を使ったゲームエンジンです。RenderGraphで描画パスの読み書きを管理し、Sponzaで陰影とGPU時間を比較しています。" },
-  ...products.map(product => ({ name: product.name, path: `projects/${product.slug}/`, field: product.category,
-    image: product.image?.preview?.file ?? product.image?.file, description: product.description })),
-];
+
+interface Props { priority?: boolean }
+const { priority = false } = Astro.props;
 ---
-<div class="projects-grid">{projects.map(project => <article class="project-tile">
-  <a class="project-cover" tabindex="-1" aria-hidden="true" href={sitePath(project.path)}>
-    {project.image && <img src={sitePath("assets/" + project.image)} alt="" width="640" height="360" loading="lazy" />}
-  </a>
-  <div class="project-caption"><div><p class="kicker">{project.field}</p><h3><a href={sitePath(project.path)}>{project.name}</a></h3></div></div>
-  <p>{project.description}</p>
-</article>)}</div>
+<div class="projects-grid">
+  {projects.map(project => (
+    <article>
+      <a class="project" href={sitePath(project.path)}>
+        {project.image && <div class="cover">
+          <img src={sitePath("assets/" + project.image.file)} alt={project.alt}
+            width={project.image.width} height={project.image.height} loading={priority ? "eager" : "lazy"} />
+        </div>}
+        <div class="title">
+          <h2>{project.name}</h2>
+          <span>{project.category}</span>
+        </div>
+      </a>
+      <p>{project.summary}</p>
+      <div class="links">
+        <a href={sitePath(project.path)}><span class="sr-only">{project.name} の</span>制作詳細</a>
+        {project.link && <a href={sitePath(project.link.path)}>{project.link.label}</a>}
+      </div>
+    </article>
+  ))}
+</div>
+<style>
+  .projects-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(1.5rem,2.4vw,2.4rem); }
+  article { display: flex; flex-direction: column; }
+  a { display: block; text-decoration: none; }
+  .cover { overflow: hidden; border-radius: .28rem; aspect-ratio: 1120/599; background: var(--surface); }
+  .cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .project:is(:hover,:focus-visible) img { transform: scale(1.025); }
+  }
+  .project:is(:hover,:focus-visible) h2 { color: var(--accent); }
+  .title {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.15rem;
+    margin-block: clamp(.85rem,1.5vw,1.5rem) clamp(.55rem,.85vw,.9rem); color: var(--body);
+  }
+  h2 { font-size: clamp(1.75rem,2.85vw,2.78rem); line-height: 1.15; letter-spacing: -.01em; }
+  .title span { font-size: clamp(.96rem,1.42vw,1.4rem); font-weight: 500; }
+  p { font-size: clamp(1rem,1.32vw,1.28rem); line-height: 1.68; text-wrap: balance; word-break: auto-phrase; margin-bottom: .55rem; }
+  .links { display: flex; gap: clamp(1.4rem,2.2vw,2rem); margin-top: auto; font-size: clamp(1rem,1.42vw,1.4rem); font-weight: 600; }
+  .links a { display: flex; align-items: center; min-height: 2.75rem; }
+  .links a:hover { text-decoration: underline; }
+  @media (max-width: 47.5rem) {
+    .projects-grid { grid-template-columns: 1fr; gap: 2.2rem; }
+    .title { column-gap: .8rem; margin-block: 1rem .6rem; }
+    .title span { font-size: .9rem; }
+    p { font-size: .97rem; line-height: 1.8; margin-bottom: .35rem; }
+  }
+</style>

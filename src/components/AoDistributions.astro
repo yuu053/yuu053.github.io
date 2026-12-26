@@ -20,4 +20,4 @@ const heat = methods.map(method => ({ label: methodName(method), values: runs.fi
     points={selected.map(f => ({x:f.ao,y:f.scene}))} {conditions} {source} />
 </details>
 <Heatmap title="方式と実行回ごとのシーンGPU時間" columns={["1回","2回","3回","4回","5回"]} rows={heat} min={10.5} max={11.7} unit="ms" source="assets/sponza-ao/runs.csv" conditions="RX 7700 XT · 1080p。各セルは76フレームの中央値。" />
-<style>details{border-block:1px solid var(--rule);padding:.7rem 0}details summary{font-weight:650;color:var(--green)}details :global(figure){margin-top:.7rem}</style>
+<style>details{border-block:1px solid var(--rule);padding:.7rem 0}details summary{font-weight:650;color:var(--accent)}details :global(figure){margin-top:.7rem}</style>

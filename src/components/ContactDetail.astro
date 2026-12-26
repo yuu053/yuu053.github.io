@@ -1,0 +1,71 @@
+---
+import { sitePath } from "../lib/site";
+
+const original = sitePath("assets/sponza-ao/cortao-revisions.png");
+// 元の比較画像 (1400 × 318) に横並びで収録した3枚。枠は各448 × 252、上端は49px。
+const samples = [
+  { id: "before", name: "変更前", start: 14 },
+  { id: "after", name: "変更後", start: 476 },
+  { id: "delta", name: "差分 ×8", start: 938 },
+];
+---
+<figure class="contact-detail">
+  <fieldset>
+    <legend class="sr-only">CORTAO の変更前後で同じ部分を比較</legend>
+    <div class="comparison">
+      <div class="overview">
+        <img src={sitePath("assets/sponza-ao/cortao-960.webp")} width="960" height="540" alt="Sponzaの回廊。左手前の柱と鉢の根元が比較対象。" />
+        <svg viewBox="0 0 1920 1080" aria-hidden="true">
+          <rect x="490" y="748" width="448" height="252" />
+          <path class="across" d="M938 748 2000 0M938 1000 2000 1080" />
+          <path class="below" d="M490 1000 0 1160M938 1000 1920 1160" />
+        </svg>
+        <span>448 × 252</span>
+      </div>
+      <div class="controls">
+        {samples.map(sample => <>
+          <input type="radio" class="sr-only" name="contact" id={`contact-${sample.id}`} checked={sample.id === "after"} />
+          <label for={`contact-${sample.id}`}>{sample.name}</label>
+          <div class="crop">
+            <img src={original} width="1400" height="318" style={`left: ${-100 * sample.start / 448}%`}
+              alt={sample.id === "delta" ? "RGB絶対差を8倍にした画像。鉢の縁と柱の下に差が見える。" : sample.name + "の柱の根元と植木鉢の影"} />
+          </div>
+        </>)}
+      </div>
+      <p>Sponza の柱と鉢 <a href={original}>原寸</a></p>
+    </div>
+  </fieldset>
+</figure>
+<style>
+  .contact-detail { container-type: inline-size; }
+  fieldset { padding: 0; min-width: 0; border: 0; }
+  .comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2%; row-gap: .95rem; position: relative; }
+  .overview, .crop { min-width: 0; aspect-ratio: 16/9; position: relative; background: var(--surface); }
+  .overview img { position: absolute; inset: 0; width: 100%; }
+  .overview svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--before); stroke-width: 8; overflow: visible; filter: drop-shadow(0 0 3px #001d2f); }
+  .overview span { position: absolute; top: .65rem; left: .65rem; color: var(--ink); background: #000c; font: .86rem var(--sans); padding: .25em .55em; }
+  .below { display: none; }
+  .crop { position: absolute; inset: 0 0 auto auto; width: 49%; overflow: hidden; display: none; }
+  .crop::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--before); }
+  .crop img { position: absolute; top: -19.44444%; width: 312.5%; max-width: none; }
+  .controls { grid-area: 2/2; display: flex; justify-content: end; }
+  label { padding: .52rem 1.1em; cursor: pointer; font-size: .94rem; text-align: center; color: var(--ink); border: 1px solid #69798a; line-height: 1.55; }
+  label:first-of-type { border-radius: .34rem 0 0 .34rem; }
+  label:last-of-type { border-radius: 0 .34rem .34rem 0; }
+  label:hover { background: var(--tint); }
+  input:checked + label { background: var(--blue); border-color: var(--accent); }
+  input:checked + label + .crop { display: block; }
+  input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; }
+  p, a { display: flex; align-items: center; }
+  p { grid-area: 2/1; gap: 1em; color: var(--body); font-size: .93rem; }
+  a { gap: .25em; text-decoration: none; }
+  @container(max-width: 39rem) {
+    .comparison { grid-template-columns: minmax(0,1fr); row-gap: .75rem; }
+    .controls { grid-area: 2/1; position: relative; padding-top: calc(56.25% + .75rem); }
+    .crop { width: 100%; }
+    .below { display: block; }
+    .across { display: none; }
+    label { flex: 1; padding-inline: .25rem; }
+    p { grid-area: 3/1; justify-content: space-between; }
+  }
+</style>

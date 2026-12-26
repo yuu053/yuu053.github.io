@@ -1,28 +1,27 @@
 ---
-title: AOのGPU時間をパスとフレームに分けて読む
-summary: SponzaではCORTAOに0.100 msの準備を足しても、本体とフィルターの短縮でGTAOを上回りました。別の50走行から、深度描画と照明がシーン全体に占める時間も追います。
+title: 描画時間の内訳から見る Sponza と Bistro の最適化
+summary: シェーダー変更後の短縮率はSponzaで32.5%、Bistroの看板で2.8%。同じ変更で差がついた理由をパス別に調べる。
+abstract: SyfEngineの深度描画、光源の検査、CORTAOのグループ配置を変更し、2シーンで計50走行を比較した。Sponzaでは深度描画が約3.39 ms短くなった。48灯のBistroでは不透明材質の処理が変更後もシーン全体の約77%を占めた。これとは別に、AO方式だけを替えた実験から、準備・本体・フィルターの負荷を調べた。
 category: Optimization
 published: 2026-11-30
+updated: 2026-12-13
 status: 実測
 tags: [SyfEngine, GPU計測, 環境遮蔽, CORTAO]
 technologies: [Direct3D 12, GPUタイムスタンプ]
 thumbnail: { file: sponza-ao/viewport-640.webp, alt: 計測対象のSponza回廊 }
-related: [sponza-ao, cortao, gpu-timestamps]
+related: [depth-wave, bistro-play, sponza-ao, cortao, gpu-timestamps]
 ---
 
 import StackedBars from "../../components/StackedBars.astro";
 import AoDistributions from "../../components/AoDistributions.astro";
 import ComparisonTable from "../../components/ComparisonTable.astro";
 import { runs, firstCortaoStats } from "../../lib/ao";
+import { comparisons } from "../../lib/scene-times";
 import { sitePath } from "../../lib/site";
 
-## AOを0.073 ms、深度描画を3.39 ms短縮した条件
+## AO方式だけを替えたときの差
 
-RX 7700 XT・1080pのSponzaでは、GTAOからCORTAOに切り替えると **準備に0.100 msかかり、本体で0.059 ms、フィルターで0.114 msを節約**できました。各方式5回の代表値で、AO全体の短縮は0.073 msです。
-
-シーン全体をさらに軽くした別の実験では、Sponzaの深度描画だけで約3.39 msの差が出ました。48灯を当てたBistroの看板では、変更後も不透明材質の描画に7.020 msかかっています。最適化の効果を見積もるには、対象の処理が実際の場面で何msを占めるかを先に測ります。
-
-## 準備パスを足しても合計が短くなる理由
+RX 7700 XT・1080pのSponzaで、GTAOからCORTAOに切り替えると、準備に0.100 msかかる一方、本体で0.059 ms、フィルターで0.114 msを節約できました。各方式5回の代表値で、AO全体の短縮は0.073 msです。
 
 SyfEngineの同じSponza計測を、パスの構成から読み直しました。GTAOの本体とフィルターに対し、CORTAOには深度・法線の準備もあります。どの工程に差があるかを、同じ実行回の値で追います。
 
@@ -45,27 +44,35 @@ SyfEngineの同じSponza計測を、パスの構成から読み直しました�
 <ComparisonTable caption="CORTAO・1回目、76フレームのシーンGPU時間" columns={["統計量","時間 (ms)"]}
  rows={firstCortaoStats} />
 
-## Sponzaと48灯のBistroで改善幅が違う理由
+## Sponzaと48灯のBistroで改善幅が違う理由 <span id="scenes"></span>
 
 深度・不透明材質・CORTAO本体を改良した前後で、同じ実行ファイルに新旧のシェーダーを読み込みました。Sponzaは環境光で照らした回廊、Bistroは3個の不透明メッシュから成る看板に48個の点光源を当てた場面です。各条件で前後を5組、順番を入れ替えて計50走行。各走行は96フレームのうち先頭20枚を除き、残り76枚を集計しています。
 
 <ComparisonTable caption="RX 7700 XT・1080p。シーン全体のGPU時間（ms）。各走行の中央値とp95を、それぞれ5走行の中央値で集計"
   columns={["場面", "中央値　変更前 → 後", "短縮率", "p95　変更前 → 後"]}
-  rows={[
-    ["Sponza・AOなし", "10.600 → 7.130", "32.7%", "10.948 → 7.465"],
-    ["Sponza・SSAO", "11.348 → 7.748", "31.7%", "11.675 → 8.117"],
-    ["Sponza・GTAO", "11.460 → 7.869", "31.3%", "11.755 → 8.202"],
-    ["Sponza・CORTAO", "11.444 → 7.724", "32.5%", "11.831 → 8.060"],
-    ["Bistro看板・48灯・AOなし", "9.396 → 9.131", "2.8%", "9.637 → 9.333"],
-  ]} />
+  rows={comparisons.map(c => [
+    c.name + "・" + (c.method === "Off" ? "AOなし" : c.method),
+    c.total.before.toFixed(3) + " → " + c.total.after.toFixed(3),
+    c.saving.toFixed(1) + "%",
+    c.p95.before.toFixed(3) + " → " + c.p95.after.toFixed(3)
+  ])} />
 
 SponzaのCORTAO有効時には、深度テストを通った画素が同じ可視性ビットの格納先を競合して更新していました。同じ32ビット語を更新する場合に、Wave内でビットをまとめて書き込むと、深度描画は **3.695 → 0.309 ms** になりました。AOを無効にした行でもシーン全体が32.7%短縮したことから、AO以外の描画処理が改善幅の大きな部分を占めると分かります。
 
-Bistroでは、点光源だけの入力を一度検査し、材質を評価するループ内で同じ検査を繰り返す回数を減らしました。不透明材質は **7.305 → 7.020 ms**、描画準備は **1.314 → 1.317 ms** でした。変更後も不透明材質がシーン全体の約77%を占めるため、この場面で続けて調べる対象は照明の評価です。
+<p><a href={sitePath("articles/depth-wave/")}>可視性ビットをまとめる条件とHLSL</a></p>
+
+Bistroでは、光源の種類と範囲、フラグを先に調べ、すべてが有限範囲の点光源なら、材質を評価するループ内で同じ検査を省きました。光源を取り出す順序と反射の計算式は共通です。光源の種類が混在したり、クラスタの容量を超えたりした場合は従来の経路を使います。不透明材質は **7.305 → 7.020 ms**、描画準備は **1.314 → 1.317 ms** でした。変更後も不透明材質がシーン全体の約77%を占めるため、次に調べる対象は照明の評価です。
+
+## CORTAOで隣り合うグループを近くに置く
 
 CORTAO本体には別の改善も含みます。8 × 8画素のグループを最大16列の帯に並べ、近い画面領域の遮蔽物を続けて読むようにしました。Sponzaの本体は **0.810 → 0.679 ms**、3パスの合計は **1.136 → 1.006 ms**。この数字は深度・材質も更新した実験内の比較です。冒頭の5回測定と直接つないで短縮率を計算すると、異なる版の差が混ざります。
 
-<p><a href={sitePath("assets/sponza-bistro/runs.csv")} download>実行順・中央値・p95の全50走行（CSV）</a>　<a href={sitePath("assets/sponza-bistro/frames.csv")} download>パス別の全3,800フレーム（CSV）</a></p>
+`CORTAO_Main_CS.hlsl` ではグループ番号を一度連番にし、帯の中の座標へ変換します。648画素幅なら横に81グループあり、16列の帯を5本作ると最後に1列だけ残ります。右端で16列のまま折り返すと、画像内の一部を処理できません。そこで帯幅には残りの列数と16の小さい方を使います。画素ごとの乱数、レイの本数、評価順は変えていません。
+
+<p class="sources">
+  <a href={sitePath("assets/sponza-bistro/runs.csv")} download>実行順・中央値・p95の全50走行（CSV）</a>
+  <a href={sitePath("assets/sponza-bistro/frames.csv")} download>パス別の全3,800フレーム（CSV）</a>
+</p>
 
 ## 時間を削っても同じ画像を描けたか
 

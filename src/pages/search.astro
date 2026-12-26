@@ -2,16 +2,32 @@
 import Layout from "../layouts/Layout.astro";
 import { sitePath } from "../lib/site";
 ---
-<Layout title="サイト内検索" description="プロジェクトと技術記事の本文をキーワードで検索します。" searchable={false}>
-  <div class="shell page search-page"><header class="page-head"><p class="kicker ruled">Site search</p><h1>サイト内検索</h1><p>研究記事、制作物、配布ページの本文を検索できます。</p></header>
-    <form role="search" id="site-search" data-index={sitePath("pagefind/pagefind.js")} data-base={sitePath()}><label for="query">キーワード</label><div><input type="search" name="q" id="query" placeholder="例：環境遮蔽、ModelQA" /><button class="button primary" type="submit">検索</button></div></form>
-    <p role="status" id="search-status"></p><ul id="results" class="results" role="list"></ul>
+<Layout title="サイト内検索" description="制作物と技術記事の本文をキーワードで検索します。" active="Search" searchable={false}>
+  <div class="shell page search-page">
+    <header class="page-head">
+      <h1>サイト内検索</h1>
+      <p>制作物や技術記事、コードを検索できます。</p>
+    </header>
+    <form role="search" id="site-search" data-index={sitePath("pagefind/pagefind.js")} data-base={sitePath()}>
+      <label for="query" class="sr-only">キーワード</label>
+      <input type="search" name="q" id="query" placeholder="作品名や技術名" />
+      <button class="button primary" type="submit">検索</button>
+    </form>
+    <div class="examples">
+      <span>検索例</span>
+      {["SyfEngine","ModelQA","CORTAO","HLSL"].map(term =>
+        <a href={sitePath("search/") + "?q=" + term}>{term}</a>
+      )}
+    </div>
+    <p role="status" id="search-status"></p>
+    <ul id="results" class="results" role="list"></ul>
     <button type="button" class="button secondary" id="more-results" hidden>続きを表示</button>
-    <noscript><p>全文検索にはJavaScriptが必要です。</p></noscript><p><a href={sitePath("articles/")}>技術記事の一覧から探す</a></p>
+    <noscript><p>全文検索にはJavaScriptが必要です。</p></noscript>
+    <p><a class="ink-link" href={sitePath("articles/")}>技術記事をタグで絞り込む</a></p>
   </div>
 </Layout>
 <script>
-  interface Result { data(): Promise<{ url: string; meta: {title?: string}; excerpt: string }> }
+  interface Result { data(): Promise<{ url: string; meta: {title?: string; summary?: string}; excerpt: string }> }
   interface Index { options(options: {baseUrl: string}): Promise<void>; search(term: string): Promise<{results: Result[]}> }
   const form = document.querySelector<HTMLFormElement>("#site-search")!;
   const field = document.querySelector<HTMLInputElement>("#query")!;
@@ -22,28 +38,57 @@ import { sitePath } from "../lib/site";
   let sequence = 0;
   let matches: Result[] = [];
   let shown = 0;
+  let term = "";
+
+  function renderExcerpt(target: HTMLElement, excerpt: string) {
+    const body = new DOMParser().parseFromString(excerpt, "text/html").body;
+    for (const node of body.childNodes) {
+      if (node.nodeName === "MARK") {
+        const highlight = document.createElement("mark");
+        highlight.textContent = node.textContent;
+        target.append(highlight);
+      } else {
+        target.append(node.textContent ?? "");
+      }
+    }
+    if (!/[。！？.!?」]$/.test(target.textContent.trim())) target.append("…");
+  }
   async function showNext(current: number) {
     more.disabled = true;
     const pages = await Promise.all(matches.slice(shown, shown + 20).map(result => result.data()));
     if (current !== sequence) return;
+    // 作品名と完全に一致するページを、配布ページや関連記事より先に表示する。
+    const exact = pages.findIndex(page => page.meta.title?.toLowerCase() === term.toLowerCase());
+    if (exact > 0) pages.unshift(...pages.splice(exact, 1));
     for (const page of pages) {
       const item = document.createElement("li");
       const link = document.createElement("a");
       link.href = page.url;
-      link.textContent = page.meta.title ?? page.url;
+      const title = page.meta.title ?? page.url;
       const description = document.createElement("p");
-      description.textContent = new DOMParser().parseFromString(page.excerpt, "text/html").body.textContent;
+      const start = title.toLowerCase().indexOf(term.toLowerCase());
+      if (start >= 0 && page.meta.summary) {
+        const highlight = document.createElement("mark");
+        highlight.textContent = title.slice(start, start + term.length);
+        link.append(title.slice(0,start), highlight, title.slice(start + term.length));
+        description.textContent = page.meta.summary;
+      } else {
+        link.textContent = title;
+        renderExcerpt(description, page.excerpt);
+      }
       item.append(link, description);
       results.append(item);
     }
     shown += pages.length;
-    status.textContent = matches.length ? `${matches.length} 件中 ${shown} 件を表示` : "該当するページがありません。別のキーワードをお試しください。";
+    status.textContent = !matches.length ? "該当するページがありません。別のキーワードをお試しください。"
+      : shown === matches.length ? `検索結果　${shown} 件` : `${matches.length} 件中 ${shown} 件を表示`;
     more.hidden = shown >= matches.length;
     more.disabled = false;
   }
   async function search() {
     const current = ++sequence;
     const query = field.value.trim();
+    term = query.normalize("NFKC");
     const url = new URL(location.href);
     if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
     history.replaceState(null, "", url);
@@ -59,7 +104,7 @@ import { sitePath } from "../lib/site";
         await module.options({ baseUrl: form.dataset.base! });
         index = module;
       }
-      const response = await index.search(query);
+      const response = await index.search(term);
       if (current !== sequence) return;
       matches = response.results;
       await showNext(current);
@@ -69,6 +114,7 @@ import { sitePath } from "../lib/site";
   }
   field.value = new URLSearchParams(location.search).get("q") ?? "";
   form.addEventListener("submit", event => { event.preventDefault(); void search(); });
+  field.addEventListener("input", () => { if (!field.value) void search(); });
   more.addEventListener("click", async () => {
     const current = sequence;
     try {
@@ -82,4 +128,26 @@ import { sitePath } from "../lib/site";
   });
   if (field.value) void search();
 </script>
-<style>.search-page{max-width:54rem}form label{font-weight:650}form>div{display:flex;gap:.65rem;margin-top:.35rem}input{border:1px solid #84917f;background:var(--white);padding:.65rem .85rem;min-width:0;flex:1}#search-status{margin-block:1rem;color:var(--secondary)}.results{list-style:none;padding:0;margin-bottom:1.5rem}.results :global(li){border-block-start:1px solid var(--rule);padding-block:1rem}.results :global(a){font-weight:650}.results :global(p){color:var(--secondary);margin-top:.35rem}</style>
+<style>
+  .search-page { max-width: 54rem; }
+  .page-head { margin-bottom: 1.55rem; }
+  form { display: flex; gap: .7rem; }
+  input { min-width: 0; flex: 1; padding: .8rem 1rem; }
+  .examples { display: flex; align-items: center; flex-wrap: wrap; gap: .15em 1.2em; margin-top: .6rem; color: var(--secondary); }
+  .examples a { padding-block: .5em; text-decoration: none; }
+  .examples a:hover { text-decoration: underline; }
+  #search-status { margin-block: 2rem 1rem; color: var(--secondary); }
+  .results { list-style: none; padding: 0; margin-block: 0 1.5rem; }
+  .results :global(li) { border-top: 1px solid var(--rule); padding-block: 1.3rem; }
+  .results :global(a) { color: var(--ink); font-size: clamp(1.12rem,1.65vw,1.4rem); line-height: 1.55; font-weight: 650; text-decoration: none; }
+  .results :global(a:hover) { color: var(--accent); text-decoration: underline; }
+  .results :global(p) { margin-top: .6rem; color: var(--secondary); line-height: 1.85; }
+  .results :global(mark) { color: var(--ink); background: #173d68; }
+  .results :global(a mark) { background: transparent; color: var(--accent); }
+  #more-results { margin-bottom: 2rem; }
+  @media(max-width: 32rem) {
+    .examples { font-size: .9rem; column-gap: .8em; }
+    .examples span { flex-basis: 100%; }
+    .results :global(p) { font-size: .95rem; }
+  }
+</style>

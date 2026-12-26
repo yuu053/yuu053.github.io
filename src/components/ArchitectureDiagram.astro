@@ -1,27 +1,85 @@
 ---
 interface DiagramNode { id: string; name: string; detail: string; from?: string[] }
-interface Props { title: string; stages: {label: string; nodes: DiagramNode[]}[]; description: string }
+interface Props { title: string; stages: { label: string; nodes: DiagramNode[] }[]; description: string }
 const { title, stages, description } = Astro.props;
-const column = 212, box = 180, row = 74;
-const gridHeight = Math.max(...stages.map(stage => stage.nodes.length)) * row;
-const nodes = stages.flatMap((stage, col) => stage.nodes.map((node, i) => ({
-  ...node, x: col * column, y: 28 + gridHeight * (i + .5) / stage.nodes.length,
+
+// 各列の中央を 0〜100 で表す。縦配置では同じ経路の x と y を入れ替える。
+const nodes = stages.flatMap((stage, column) => stage.nodes.map((node, i) => ({
+  ...node, column, center: 100 * (i + .5) / stage.nodes.length,
 })));
 const byId = new Map(nodes.map(node => [node.id, node]));
 const edges = nodes.flatMap(target => (target.from ?? []).map(id => {
   const source = byId.get(id);
-  if (!source || source.x >= target.x) throw new Error(`図の入力元を確認してください: ${title} / ${id}`);
+  if (!source || source.column >= target.column) throw new Error(`図の入力元を確認してください: ${title} / ${id}`);
   return { source, target };
 }));
 ---
-<figure class="diagram"><figcaption><strong>{title}</strong></figcaption>
-  <svg viewBox={`-2 0 ${(stages.length-1)*column+box+4} ${gridHeight+34}`} role="img" aria-label={title}>
-    <desc>{edges.map(({source,target}) => source.name + "から" + target.name).join("。")}</desc>
-    {stages.map((stage,i) => <text x={i*column+2} y="16" class="stage">{stage.label}</text>)}
-    {edges.map(({source,target}) => <g class="edge"><path d={`M ${source.x+box} ${source.y} C ${source.x+box+20} ${source.y}, ${target.x-20} ${target.y}, ${target.x-3} ${target.y}`} /><path d={`m ${target.x-7} ${target.y-4} 5 4 -5 4`} /></g>)}
-    {nodes.map(node => <g><rect x={node.x} y={node.y-25} width={box} height="50" /><text class="node" x={node.x+8} y={node.y-4}>{node.name}</text><text class="detail" x={node.x+8} y={node.y+15}>{node.detail}</text></g>)}
-  </svg>
-  <ol class="mobile-flow">{stages.map(stage => <li><b>{stage.label}</b><ul>{stage.nodes.map(node => <li>{node.name} <small>{node.detail}{node.from && "（入力元：" + node.from.map(id => byId.get(id)?.name).join("、") + "）"}</small></li>)}</ul></li>)}</ol>
+<figure class="diagram">
+  <figcaption><strong>{title}</strong></figcaption>
+  <ol class="flow" role="list">
+    {stages.map((stage, i) => (
+      <li class="stage" style={`--count:${stage.nodes.length}`}>
+        {stage.nodes.map(node => (
+          <div class="node">
+            <div>
+              <span><i aria-hidden="true">{String(i + 1).padStart(2, "0")}</i>{stage.label}</span>
+              <b>{node.name}</b>
+              <small>{node.detail}</small>
+              {node.from && <span class="sr-only">入力元は{node.from.map(id => byId.get(id)?.name).join("、")}</span>}
+            </div>
+          </div>
+        ))}
+        {edges.filter(edge => edge.source.column === i).map(({ source, target }) => (
+          <div class="edge" aria-hidden="true" style={`--end:${target.center}%;--skip:${target.column - i - 1}`}>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <path d={`M0 ${source.center} C56 ${source.center} 44 ${target.center} 100 ${target.center}`} />
+            </svg>
+          </div>
+        ))}
+      </li>
+    ))}
+  </ol>
   <p class="figure-note">{description}</p>
 </figure>
-<style>.diagram{padding:1rem;background:var(--white);border:1px solid var(--rule)}svg{display:block;width:100%;height:auto;margin:1rem 0}rect{fill:var(--tint);stroke:var(--rule)}text{fill:var(--ink);font-family:var(--sans)}.stage{fill:var(--green);font:600 15px var(--sans)}.node{font-weight:650;font-size:15px}.detail{font-size:12px}.edge{fill:none;stroke:var(--green);stroke-width:1.8}.mobile-flow{display:none;padding-left:1.3rem}.mobile-flow ul{padding-left:1.15rem}.mobile-flow small{display:block;color:var(--secondary)}@media(max-width:38rem){svg{display:none}.mobile-flow{display:block;margin:.8rem 0}.mobile-flow>li+li{margin-top:.55rem}}</style>
+<style>
+  .diagram { container-type: inline-size; }
+  .flow {
+    --gap: clamp(1.5rem, 5cqw, 2.7rem);
+    display: flex; gap: var(--gap); list-style: none; background: var(--graph-paper);
+    margin: .8rem 0 0; border: 1px solid var(--rule); border-radius: var(--radius); padding: 1rem;
+  }
+  .flow .stage { position: relative; display: grid; grid-template-rows: repeat(var(--count), 1fr); flex: 1; min-width: 0; margin: 0; }
+  .node { display: grid; align-items: center; padding-block: .45rem; }
+  .node > div {
+    padding: .85em .92em; border-radius: .35rem; border: 1px solid #365ca1;
+    background: #041127; font: clamp(.87rem, 2.05cqw, .97rem)/1.55 var(--sans); overflow-wrap: anywhere;
+  }
+  .stage:last-child .node > div { border-color: #177e89; background: #00191f; }
+  .node span { display: flex; align-items: baseline; gap: .55em; color: var(--accent); font-size: .86em; }
+  .stage:last-child span { color: var(--before); }
+  .node i { font: 1.05em var(--sans); }
+  .node b, .node small { display: block; }
+  .node b { margin-block: .42em .22em; color: var(--ink); word-break: auto-phrase; }
+  .node small { font-size: .92em; color: var(--body); text-wrap: balance; word-break: auto-phrase; }
+  .edge {
+    position: absolute; top: 0; left: 100%; height: 100%;
+    width: calc(var(--gap) + var(--skip) * (100% + var(--gap))); color: var(--accent);
+  }
+  .edge svg { display: block; width: 100%; height: 100%; }
+  .edge path { vector-effect: non-scaling-stroke; fill: none; stroke: currentColor; stroke-width: 1.6px; }
+  .edge::after {
+    content: ""; position: absolute; left: 100%; top: var(--end); width: .55rem; height: .55rem;
+    border-top: 2px solid; border-right: 2px solid; transform: translate(-121%,-50%) rotate(45deg);
+  }
+  .figure-note { border: 0; }
+  @container (max-width: 40rem) {
+    .flow { flex-direction: column; --gap: 2rem; padding: .85rem .45rem; }
+    .flow .stage { grid-template-columns: repeat(var(--count), minmax(0, 1fr)); grid-template-rows: auto; flex: auto; }
+    .node { padding: 0 .32rem; align-items: stretch; }
+    .node > div { font-size: clamp(.88rem, 3.9cqw, 1rem); padding: .75em; }
+    .node b { margin-top: .32em; }
+    .edge { left: 0; top: 100%; width: 100%; height: var(--gap); }
+    .edge path { transform: matrix(0,1,1,0,0,0); }
+    .edge::after { top: 100%; left: var(--end); transform: translate(-50%,-121%) rotate(135deg); }
+  }
+</style>

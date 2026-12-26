@@ -79,7 +79,7 @@ if (out === resolve("dist")) {
   await buildSite(out);
 } else {
   // --output の既存ファイルを保護し、他のHTMLがサイトマップや検索に混ざるのを防ぐ。
-  const stage = await mkdtemp(join(tmpdir(), "graphics-lab-build-"));
+  const stage = await mkdtemp(join(tmpdir(), "portfolio-build-"));
   try {
     await buildSite(stage);
     await cp(stage, out, { recursive: true });

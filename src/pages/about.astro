@@ -1,17 +1,74 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import HardwareSpec from "../components/HardwareSpec.astro";
+import ContactDetail from "../components/ContactDetail.astro";
 import { profile } from "../data.mjs";
 import { sitePath } from "../lib/site";
 ---
-<Layout title="About" description={profile.introduction} active="About" image={{file:"mesh.png",alt:"三角形メッシュのワイヤーフレーム"}}>
-  <div class="shell page"><header class="page-head"><p class="kicker ruled">About the developer</p><h1>{profile.handle}</h1><p>{profile.introduction}</p></header>
-    <ul class="tags" role="list">{profile.roles.map(role => <li>{role}</li>)}</ul>
-    <section class="content-block"><h2>専門分野</h2><dl class="lab-spec">{profile.fields.map(field => <div><dt>{field.name}</dt><dd>{field.description}</dd></div>)}</dl></section>
-    <section class="content-block"><h2>制作物での設計判断</h2><p>SyfEngineのAOを改良したときは、処理時間に加えて、鉢の輪郭にどれだけ差が出るかを元の画像と照合しました。ModelQAでは、大きなFBXの表示を簡略化しても検査精度に影響しないよう、診断には元のモデルを渡しています。</p>
-    <div class="actions"><a href={sitePath("articles/syfengine-frame/")}>SyfEngineの描画パイプライン</a><a href={sitePath("projects/syfengine/ao/")}>Sponzaの比較実験</a><a href={sitePath("projects/modelqa/#development")}>ModelQAでの担当と設計判断</a></div></section>
-    <section class="content-block"><h2>基準の検証環境</h2><p>以下は今後の比較で基準にする構成です。掲載しているSponzaのGPU計測にはRadeon RX 7700 XTを使いました。</p>
-    <HardwareSpec items={[["CPU","Intel Core i7-13620H"],["GPU","NVIDIA GeForce RTX 4050 Laptop GPU"],["RAM","16 GB"],["Graphics API","Direct3D 12"]]} /></section>
-    <div class="actions"><a class="button primary" href={profile.github}>GitHubプロフィール</a></div>
+<Layout title="プロフィール" description={profile.introduction} active="About">
+  <div class="shell page">
+    <header class="page-head">
+      <h1>プロフィール</h1>
+      <p>{profile.introduction}</p>
+      <div class="actions">
+        <a class="ink-link" href={sitePath("projects/")}>制作物を見る</a>
+        <a class="ink-link" href={profile.github}>GitHub プロフィール</a>
+      </div>
+    </header>
+    <section class="content-block">
+      <h2>開発分野と使用技術</h2>
+      <dl class="skills">
+        {profile.fields.map(field => (
+          <div>
+            <dt>{field.name}<span>{field.technologies}</span></dt>
+            <dd>{field.description}</dd>
+            <dd><a href={sitePath(field.path)}>{field.example}</a></dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+    <section class="content-block verification">
+      <div>
+        <h2>描画の変更をどう確かめるか</h2>
+        <p>シェーダーを書き換えたときは、短縮できた時間と、描いた絵がどこで変わったかを確認します。</p>
+        <p>たとえば、CORTAO で深度と法線の格納精度を変えたとき、回廊の全体像では気づきにくい差が、鉢の縁を拡大すると見えました。変更前後の同じ場所と、差を8倍にした画像を切り替えて確認できます。</p>
+        <a class="ink-link" href={sitePath("articles/cortao/")}>CORTAO の検証結果</a>
+      </div>
+      <ContactDetail />
+    </section>
+    <section class="content-block">
+      <h2>計測環境</h2>
+      <p>SyfEngine では、GPU が描画に使った時間と、エディターで次の画像が完成するまでの時間を別々に測ります。Sponza と Bistro の掲載値は Radeon RX 7700 XT で測定しました。</p>
+      <div class="actions">
+        <a href={sitePath("articles/gpu-timestamps/")}>GPU 時間の集計方法</a>
+        <a href={sitePath("articles/bistro-play/")}>提示待ちを含めた評価</a>
+      </div>
+      <h3>今後の検証に使う構成</h3>
+      <HardwareSpec items={[["CPU","Intel Core i7-13620H"],["GPU","NVIDIA GeForce RTX 4050 Laptop GPU"],["メモリ","16 GB"],["描画 API","Direct3D 12"]]} />
+    </section>
   </div>
 </Layout>
+<style>
+  .page-head p { max-width: 56em; }
+  .actions { margin-top: 1.2rem; }
+  .skills > div {
+    display: grid; grid-template-columns: minmax(15rem,.95fr) minmax(0,1.55fr) minmax(12rem,.72fr);
+    align-items: center; gap: 1.6rem; padding-block: 1.45rem; border-bottom: 1px solid var(--rule);
+  }
+  dt { color: var(--ink); font-weight: 600; font-size: 1.07rem; }
+  dt span { display: block; color: var(--secondary); font-size: .92rem; font-weight: 400; margin-top: .25rem; }
+  dd:last-child { text-align: right; }
+  .verification { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.63fr); gap: clamp(2rem,3vw,3rem); align-items: center; border-top: 0; margin-top: 1.3rem; }
+  .verification > div, .verification > :global(figure) { margin: 0; }
+  h2 { font-size: clamp(1.36rem,2vw,1.9rem); letter-spacing: -.02em; text-wrap: balance; }
+  h3 { margin-top: 2.3rem; }
+  .verification p { line-height: 1.95; margin: 1rem 0; }
+  @media (max-width: 72rem) {
+    .verification { grid-template-columns: 100%; }
+    .verification > :global(figure) { width: min(100%,50rem); }
+  }
+  @media (max-width: 60rem) {
+    .skills > div { grid-template-columns: 1fr; gap: .55rem; }
+    dd:last-child { text-align: left; }
+  }
+</style>

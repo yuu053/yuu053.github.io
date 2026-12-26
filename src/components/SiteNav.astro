@@ -1,0 +1,41 @@
+---
+import { navigation, sitePath } from "../lib/site";
+import { profile } from "../data.mjs";
+
+interface Props { active?: string; footer?: boolean }
+const { active, footer = false } = Astro.props;
+const links = navigation.map(({id, path, label}) => ({
+  label, href: sitePath(path),
+  current: id !== active ? undefined : (sitePath(path) === Astro.url.pathname ? "page" : "location") as "page" | "location",
+}));
+---
+<div class="shell nav-inner">
+  <a class="brand" href={sitePath()} aria-label="yuu053 のポートフォリオ" aria-current={active === "Home" ? "page" : undefined}>ポートフォリオ</a>
+  <nav class="wide-nav" aria-label={footer ? "フッター" : "メインナビゲーション"}>
+    {links.map(item => <a href={item.href} aria-current={item.current}>{item.label}</a>)}
+    <a href={profile.github}>GitHub</a>
+  </nav>
+  {!footer && <details class="compact-nav">
+    <summary><span>メニュー</span><span>閉じる</span></summary>
+    <nav aria-label="モバイルナビゲーション">
+      {links.map(item => <a href={item.href} aria-current={item.current}>{item.label}</a>)}
+      <a href={profile.github}>GitHub</a>
+    </nav>
+  </details>}
+</div>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>(".compact-nav");
+  if (menu) {
+    document.addEventListener("click", (event) => {
+      if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !menu.open) return;
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    });
+    menu.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) menu.open = false;
+    });
+  }
+</script>

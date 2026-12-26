@@ -1,0 +1,91 @@
+---
+title: 深度パスの競合を Wave 演算で減らす
+summary: 同じ32ビット語への書き込みをまとめると、Sponzaの深度描画は3.695 msから0.309 msになった。
+abstract: SyfEngineの深度パスでは、深度テストを通った画素ごとに可視性ビットを立てていた。書き込み先が同じときだけWave内でビットをまとめ、代表の1レーンが更新する方式に変えた。Sponzaで深度描画は3.695 msから0.309 msに短縮した。書き込み先が分かれる場合の処理と、後続の遮蔽判定が必要とする同期は維持した。
+category: Optimization
+published: 2026-12-13
+status: 実測
+tags: [SyfEngine, HLSL, Wave演算, HZB, GPU計測]
+technologies: [Direct3D 12, Shader Model 6.9]
+related: [ao-pass-budget, gtao-tiles, syfengine-frame]
+references:
+  - { title: WaveActiveAllEqual — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/waveactiveallequal' }
+  - { title: WaveActiveBitOr — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/waveallbitor' }
+  - { title: WaveIsFirstLane — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/waveisfirstlane' }
+  - { title: InterlockedOr — Microsoft Learn, url: 'https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/interlockedor' }
+---
+
+import ComparisonTable from "../../components/ComparisonTable.astro";
+import { comparisons } from "../../lib/scene-times";
+import { sitePath } from "../../lib/site";
+
+## 可視性ビットを更新する条件
+
+柱を大きく映すほど、同じ柱を描く画素が増える。後段で知りたいのは、その柱の描画元が深度テストを一度でも通ったかどうかだ。SyfEngineでは、通過した描画元を後続の階層深度バッファ（HZB）による遮蔽判定から保護する。記録に必要なのは描画元1行につき1ビットで済む。
+
+`ProtectedDepth_PS.hlsl` は、補間せずに受け取った行番号 `sourceRow` を、格納先のバイト位置とその中のビットに変換する。従来の更新を抜き出すと次のようになる。
+
+```hlsl
+const uint wordOffset = (sourceRow >> 5u) * 4u;
+uint bits = 1u << (sourceRow & 31u);
+mask.InterlockedOr(wordOffset, bits);
+```
+
+たとえば行番号33と35は、どちらも先頭から4バイトの位置を更新する。立てるビットは異なるが、更新先は同じ32ビット語である。さらに同じ柱の画素が続けば、同じビットを立てる命令も繰り返される。
+
+## 更新先が揃った Wave だけを集約する
+
+Waveは、GPUが一緒に処理するレーンのまとまりだ。SyfEngineでは、実行中のレーンで `wordOffset` がすべて一致する場合に限って、書き込むビットの論理和を取る。以下は `1e2bb53e` の更新部分で、入力サイズの検査とコンパイル条件は省略した。
+
+```hlsl
+if (WaveActiveAllEqual(wordOffset)) {
+    bits = WaveActiveBitOr(bits);
+    if (!WaveIsFirstLane())
+        return;
+}
+mask.InterlockedOr(wordOffset, bits);
+```
+
+<ComparisonTable caption="4レーンの計算例。行番号から書き込み先が決まる"
+  columns={["有効な行番号", "バイト位置", "実行する更新"]}
+  rows={[
+    ["33, 33, 35, 35", "4, 4, 4, 4", "0x02 と 0x08 を合わせ、0x0A を1回書く"],
+    ["31, 32, 33, 35", "0, 4, 4, 4", "一致判定が偽になり、各レーンが個別に更新する"],
+  ]} />
+
+2行目では3レーンが同じ語に向かう。それでも部分集合を作り直す分岐は設けていない。全レーンが一致したときだけ処理を減らすため、書き込み先が分散する場面では集約の効果が小さくなる。
+
+別のWaveが同時に同じ語を更新することもある。代表レーンにも `InterlockedOr` が必要だ。さらに、この命令だけでは後続パスの読み取り順を保証できない。HZB側は引き続き、マスクへの書き込みと深度パスの完了を待つ。SyfEngineのこの版ではShader Model 6.9以上で集約を有効にし、6.6と6.8のビルドでは個別更新を残している。
+
+## 実験条件と集計方法
+
+2026年11月29日の計測では、Radeon RX 7700 XT（ドライバー32.0.32029.2010）とDirect3D 12を使った。Release版エディターの実行ファイル、視点、露出、モデルを固定し、シェーダーを入れ替えた。出力は1920 × 1080。Sponzaの103メッシュを環境光で照らし、AOなしと3方式の計4条件を測った。
+
+各条件で変更前後を5組実行し、先に走らせる版を交替した。1走行96フレームから先頭20枚を除き、残り76枚の中央値を取る。表はその5走行の中央値である。シーン全体は独立に計時した区間で、エディターUIと表示待ちは含まない。
+
+<ComparisonTable caption="SponzaでのGPU時間の中央値（ms）"
+  columns={["AO方式", "深度描画の変更前", "変更後", "シーン全体の変更前", "変更後"]}
+  rows={comparisons.filter(c => c.name === "Sponza").map(c => [
+    c.method === "Off" ? "AOなし" : c.method,
+    c.depth.before.toFixed(3), c.depth.after.toFixed(3),
+    c.total.before.toFixed(3), c.total.after.toFixed(3),
+  ])} />
+
+## シーン全体の短縮をどう読むか
+
+CORTAOを有効にした条件で、深度描画は **3.386 ms** 短くなった。シーン全体の短縮は **3.720 ms**。AOを切っても深度描画の改善幅はほとんど変わらない。最初に調べるべき区間が、AOの外にあったことが分かる。
+
+この比較では不透明材質の光源検査とCORTAO本体のグループ順も変えた。シーン全体の32.5%短縮にはその影響も含まれる。区間ごとに独立して中央値を取っており、差の比率をそのまま各変更の寄与率とはみなせない。個別のatomic命令の発行数や待ち時間も、このタイムスタンプからは分からない。
+
+<p class="sources">
+  <a href={sitePath("assets/sponza-bistro/runs.csv")} download>走行別の中央値と実行順（CSV）</a>
+  <a href={sitePath("assets/sponza-bistro/frames.csv")} download>2シーン全3,800フレーム（CSV）</a>
+</p>
+
+## 保護対象が変わらないかを確かめる
+
+最終画像だけを見ていると、たまたま別の物体に隠れていた行の誤りを見落とす。そこでGPU回帰試験では、31と32、63と64のように語をまたぐ行の保護ビットも調べた。通常深度と逆深度、強制遮蔽の有無を組み合わせ、提出を途中で止めて再試行した後の画像と保護ビットを照合した。
+
+画質の比較は計時と分離した。Releaseシェーダーの出力をDebugホストで読み戻し、Sponzaの別視点と端数解像度、Bistroの看板を含む11組を比べた。合計12,355,520画素でRGBA8の全成分が一致した。別の視点や別のGPUにおける一致は、この結果だけでは保証できない。
+
+<p><a href={sitePath("assets/sponza-bistro/images.csv")} download>画像11組の寸法・差分・SHA-256（CSV）</a></p>

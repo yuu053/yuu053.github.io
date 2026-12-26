@@ -1,16 +1,10 @@
 import rawRuns from "../../public/assets/sponza-ao/runs.csv?raw";
 import rawFrames from "../../public/assets/sponza-ao/frames.csv?raw";
+import { readRows, median } from "./measurements";
 
 export const methods = ["Off", "SSAO", "GTAO", "CORTAO"] as const;
 export type Method = typeof methods[number];
 export const methodName = (method: Method) => method === "Off" ? "AOなし" : method;
-
-// この2つのCSVは列名付きで、セル内のカンマや引用符を含まない公開計測データ。
-function readRows(csv: string) {
-  const [header, ...lines] = csv.trim().split(/\r?\n/);
-  const keys = header.split(",");
-  return lines.map((line) => Object.fromEntries(line.split(",").map((value, i) => [keys[i], value])));
-}
 
 export const runs = readRows(rawRuns).map((row) => ({
   run: Number(row.run), method: row.method, frames: Number(row.frames),
@@ -22,12 +16,6 @@ export const frames = readRows(rawFrames).map((row) => ({
   run: Number(row.run), method: row.method, frame: Number(row.frame),
   ao: Number(row.ao_ms), scene: Number(row.scene_gpu_ms),
 }));
-
-export function median(values: number[]) {
-  const sorted = values.toSorted((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
 
 export const summary = methods.map((method) => {
   const samples = runs.filter((row) => row.method === method);

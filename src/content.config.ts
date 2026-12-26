@@ -8,6 +8,7 @@ const entries = defineCollection({
   schema: z.object({
     title: z.string().min(1),
     summary: z.string().min(1),
+    abstract: z.string().min(1).optional(),
     category,
     alsoIn: z.array(category).default([]),
     tags: z.array(z.string()).min(1),
